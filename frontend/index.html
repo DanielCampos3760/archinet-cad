@@ -203,7 +203,7 @@
           </div>
 
           <div class="bg-slate-900 border border-slate-800 rounded-lg p-2">
-            <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Material del muro nuevo (afecta Wi-Fi)</label>
+            <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Material del muro (nuevo / autoconstrucción)</label>
             <select id="sel-wall-material" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-white focus:outline-none">
               <option value="concrete">Concreto Armado / Carga (-18 dB)</option>
               <option value="brick" selected>Ladrillo / Block (-12 dB)</option>
@@ -301,7 +301,6 @@
           </button>
         </div>
         <div id="body-furniture" class="hidden p-2.5 space-y-2">
-          <!-- Tarjeta de Vista Previa del Mueble / Auto Seleccionado -->
           <div class="flex items-center gap-2.5 bg-slate-900 border border-slate-800 rounded-lg p-2">
             <div id="furniture-preview-box" class="w-16 h-14 rounded bg-slate-950 border border-slate-700 flex items-center justify-center shrink-0"></div>
             <div class="flex-1 min-w-0">
@@ -348,11 +347,11 @@
         </div>
       </section>
 
-      <!-- SECCIÓN: PRECARGA / CALCO DE PLANO DESDE FOTO -->
+      <!-- SECCIÓN: AUTOCONSTRUCCIÓN Y CALCO DESDE FOTO -->
       <section id="sec-underlay" class="bg-purple-950/15 border border-purple-900/40 rounded-xl overflow-hidden">
         <div class="flex items-center justify-between px-3 py-2 bg-slate-900/90 border-b border-slate-800/80">
           <button type="button" data-collapse="body-underlay" class="collapse-btn flex-1 flex items-center justify-between text-left text-[11px] font-bold uppercase tracking-wider text-purple-300 hover:text-purple-200">
-            <span>Plano desde Foto (Calco)</span>
+            <span>Plano desde Foto (Auto)</span>
             <span class="chev font-mono text-slate-400">▸</span>
           </button>
           <button type="button" data-float-target="sec-underlay" title="Convertir en ventana flotante" class="float-toggle-btn ml-2 px-1.5 py-0.5 rounded bg-slate-800 hover:bg-purple-600/30 text-[10px] font-mono text-purple-300">
@@ -365,8 +364,19 @@
             <input id="inp-underlay-file" type="file" accept="image/*" class="hidden" />
           </label>
 
+          <div class="flex items-center justify-between text-[11px] text-slate-300 bg-slate-900/80 border border-slate-800 rounded-lg px-2 py-1.5">
+            <label class="flex items-center gap-1.5 cursor-pointer">
+              <input id="chk-underlay-autobuild" type="checkbox" checked class="accent-purple-400" />
+              <span>Autoconstruir al subir</span>
+            </label>
+            <label class="flex items-center gap-1.5 cursor-pointer">
+              <input id="chk-underlay-replace" type="checkbox" class="accent-purple-400" />
+              <span>Reemplazar muros</span>
+            </label>
+          </div>
+
           <div id="underlay-empty-state" class="text-[11px] text-slate-400 bg-slate-900/70 border border-slate-800 rounded-lg p-2">
-            Sube una imagen o captura de tu plano para escalarla en metros y calcar los muros encima.
+            Sube una foto o captura de tu plano para escalarla en metros y construir muros automáticamente.
           </div>
 
           <div id="underlay-controls" class="hidden space-y-2 bg-slate-900/90 border border-slate-800 rounded-lg p-2">
@@ -376,6 +386,10 @@
                 Quitar
               </button>
             </div>
+
+            <button type="button" id="btn-underlay-build-walls" class="w-full py-1.5 px-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-[11px] font-semibold transition">
+              Autoconstruir Muros desde Foto
+            </button>
 
             <div class="flex items-center justify-between text-[11px] text-slate-300">
               <label class="flex items-center gap-1.5 cursor-pointer">
@@ -472,7 +486,7 @@
       <div class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-10">
         <div id="tool-hint" class="pointer-events-auto bg-slate-900/90 backdrop-blur-md border border-slate-700/80 px-3 py-1.5 rounded-xl text-xs text-slate-200 shadow-lg flex items-center gap-2">
           <span class="w-2 h-2 rounded-full bg-sky-400"></span>
-          <span>Haz clic para seleccionar o arrastrar muros, muebles y nodos Wi-Fi. Rueda del ratón para Zoom.</span>
+          <span>Arrastra caja para selección múltiple o usa Shift+clic. Rueda para Zoom.</span>
         </div>
 
         <div class="pointer-events-auto bg-slate-900/90 backdrop-blur-md border border-slate-700/80 px-3 py-1.5 rounded-xl text-xs font-mono text-slate-300 shadow-lg flex items-center gap-3">
@@ -513,13 +527,13 @@
       </div>
 
       <div class="absolute bottom-3 left-3 bg-slate-900/90 backdrop-blur-md border border-slate-800 px-3 py-1.5 rounded-xl text-[11px] text-slate-400 flex items-center gap-3 shadow-lg">
+        <span><strong class="text-slate-200">Caja / Shift</strong> Multiselección</span>
+        <span>•</span>
         <span><strong class="text-slate-200">Supr</strong> Eliminar</span>
         <span>•</span>
         <span><strong class="text-slate-200">R</strong> Rotar 90°</span>
         <span>•</span>
-        <span><strong class="text-slate-200">F / V</strong> Invertir</span>
-        <span>•</span>
-        <span><strong class="text-slate-200">Esc</strong> Cancelar trazo</span>
+        <span><strong class="text-slate-200">Esc</strong> Cancelar</span>
       </div>
     </main>
 
@@ -580,7 +594,7 @@
           <div id="properties-panel" class="h-full">
             <div class="bg-slate-800/40 border border-slate-800 rounded-xl p-3 text-center space-y-1.5">
               <p class="text-slate-300 font-medium">Ningún elemento seleccionado</p>
-              <p class="text-[11px] text-slate-500">Haz clic sobre cualquier muro, puerta, ventana, mueble o dispositivo para ver su ficha técnica o sacarla a ventana flotante.</p>
+              <p class="text-[11px] text-slate-500">Haz clic o arrastra una caja en el plano para seleccionar uno o varios elementos y editarlos.</p>
             </div>
           </div>
         </div>
@@ -858,6 +872,8 @@
       mouseWorld: { x: 0, y: 0 },
       snappedWorld: { x: 0, y: 0 },
       selected: null,
+      selectedList: [],
+      marquee: null,
       dragInfo: null,
       draftWallStart: null,
       draftCablePoints: [],
@@ -875,9 +891,43 @@
       future: [],
     };
 
+    function isItemSelected(type, id) {
+      if (state.selected?.type === type && state.selected?.id === id) return true;
+      return state.selectedList.some((s) => s.type === type && s.id === id);
+    }
+
+    function setSingleSelection(entry) {
+      state.selected = entry ? { type: entry.type, id: entry.id } : null;
+      state.selectedList = entry ? [{ type: entry.type, id: entry.id }] : [];
+    }
+
+    function toggleSelectionEntry(entry) {
+      if (!entry) return;
+      const idx = state.selectedList.findIndex((s) => s.type === entry.type && s.id === entry.id);
+      if (idx >= 0) {
+        state.selectedList.splice(idx, 1);
+        state.selected = state.selectedList[state.selectedList.length - 1] || null;
+      } else {
+        state.selectedList.push({ type: entry.type, id: entry.id });
+        state.selected = { type: entry.type, id: entry.id };
+      }
+    }
+
+    function getResolvedItem(entry) {
+      if (!entry || !state.plan) return null;
+      if (entry.type === 'wall') return state.plan.walls.find((x) => x.id === entry.id) || null;
+      if (entry.type === 'opening') return state.plan.openings.find((x) => x.id === entry.id) || null;
+      if (entry.type === 'furniture') return state.plan.furniture.find((x) => x.id === entry.id) || null;
+      if (entry.type === 'device') return state.plan.devices.find((x) => x.id === entry.id) || null;
+      if (entry.type === 'label') return state.plan.labels.find((x) => x.id === entry.id) || null;
+      if (entry.type === 'underlay') return state.plan.underlay || null;
+      return null;
+    }
+
     const underlayManager = new PhotoUnderlayManager({
       getPlan: () => state.plan,
       pushHistory: () => pushHistory(),
+      snapValue: (v) => snapValue(v),
       onRender: () => render(),
       onToast: (msg) => showToast(msg),
     });
@@ -1095,7 +1145,7 @@
       if (!state.history.length) return;
       state.future.push(JSON.stringify(state.plan));
       state.plan = JSON.parse(state.history.pop());
-      state.selected = null;
+      setSingleSelection(null);
       updateUndoRedoButtons();
       updatePropertiesPanel();
       updateCableStats();
@@ -1108,7 +1158,7 @@
       if (!state.future.length) return;
       state.history.push(JSON.stringify(state.plan));
       state.plan = JSON.parse(state.future.pop());
-      state.selected = null;
+      setSingleSelection(null);
       updateUndoRedoButtons();
       updatePropertiesPanel();
       updateCableStats();
@@ -1176,6 +1226,50 @@
       return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
     }
 
+    function collectItemsInBox(xMin, xMax, yMin, yMax) {
+      const found = [];
+
+      if (state.layers.network) {
+        (state.plan.devices || []).forEach((d) => {
+          if (d.x >= xMin && d.x <= xMax && d.y >= yMin && d.y <= yMax) {
+            found.push({ type: 'device', id: d.id });
+          }
+        });
+      }
+
+      if (state.layers.walls) {
+        (state.plan.openings || []).forEach((op) => {
+          if (op.x >= xMin && op.x <= xMax && op.y >= yMin && op.y <= yMax) {
+            found.push({ type: 'opening', id: op.id });
+          }
+        });
+        (state.plan.walls || []).forEach((w) => {
+          const inBox =
+            (w.x1 >= xMin && w.x1 <= xMax && w.y1 >= yMin && w.y1 <= yMax) ||
+            (w.x2 >= xMin && w.x2 <= xMax && w.y2 >= yMin && w.y2 <= yMax);
+          if (inBox) found.push({ type: 'wall', id: w.id });
+        });
+      }
+
+      if (state.layers.furniture) {
+        (state.plan.furniture || []).forEach((f) => {
+          if (f.x >= xMin && f.x <= xMax && f.y >= yMin && f.y <= yMax) {
+            found.push({ type: 'furniture', id: f.id });
+          }
+        });
+      }
+
+      if (state.layers.labels) {
+        (state.plan.labels || []).forEach((lbl) => {
+          if (lbl.x >= xMin && lbl.x <= xMax && lbl.y >= yMin && lbl.y <= yMax) {
+            found.push({ type: 'label', id: lbl.id });
+          }
+        });
+      }
+
+      return found;
+    }
+
     function render() {
       if (!state.plan) return;
       const w = canvas.width / (window.devicePixelRatio || 1);
@@ -1220,6 +1314,7 @@
       }
       if (state.layers.dimensions) drawDimensions();
       drawDrafts();
+      drawMarquee();
 
       if (state.tool === 'wall' || state.tool === 'cable') {
         const sp = worldToScreen(state.snappedWorld.x, state.snappedWorld.y);
@@ -1229,6 +1324,25 @@
         ctx.arc(sp.x, sp.y, 5, 0, Math.PI * 2);
         ctx.stroke();
       }
+    }
+
+    function drawMarquee() {
+      if (!state.marquee) return;
+      const a = worldToScreen(state.marquee.startX, state.marquee.startY);
+      const b = worldToScreen(state.marquee.currX, state.marquee.currY);
+      const left = Math.min(a.x, b.x);
+      const top = Math.min(a.y, b.y);
+      const mw = Math.abs(b.x - a.x);
+      const mh = Math.abs(b.y - a.y);
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.fillRect(left, top, mw, mh);
+      ctx.strokeRect(left, top, mw, mh);
+      ctx.restore();
     }
 
     function drawGrid(w, h) {
@@ -1274,7 +1388,7 @@
       state.plan.walls.forEach((wall) => {
         const a = worldToScreen(wall.x1, wall.y1);
         const b = worldToScreen(wall.x2, wall.y2);
-        const isSel = state.selected?.type === 'wall' && state.selected.id === wall.id;
+        const isSel = isItemSelected('wall', wall.id);
         const matKey = wall.material || (wall.exterior ? 'concrete' : 'brick');
         const mat = WALL_MATERIALS[matKey] || WALL_MATERIALS.brick;
         const pxThick = Math.max(4, wall.thickness * state.zoom);
@@ -1306,7 +1420,7 @@
       state.plan.openings.forEach((op) => {
         const d = normalizeDoor(op);
         const pos = worldToScreen(d.x, d.y);
-        const isSel = state.selected?.type === 'opening' && state.selected.id === d.id;
+        const isSel = isItemSelected('opening', d.id);
         const pxW = d.width * state.zoom;
         const sx = d.flipX ? -1 : 1;
         const sy = d.flipSwing ? -1 : 1;
@@ -1378,7 +1492,7 @@
     function drawFurniture() {
       state.plan.furniture.forEach((item) => {
         const pos = worldToScreen(item.x, item.y);
-        const isSel = state.selected?.type === 'furniture' && state.selected.id === item.id;
+        const isSel = isItemSelected('furniture', item.id);
         const pw = item.w * state.zoom;
         const ph = item.h * state.zoom;
 
@@ -1461,7 +1575,7 @@
     function drawDevices() {
       state.plan.devices.forEach((dev) => {
         const p = worldToScreen(dev.x, dev.y);
-        const isSel = state.selected?.type === 'device' && state.selected.id === dev.id;
+        const isSel = isItemSelected('device', dev.id);
         const role = getDeviceRole(dev);
 
         ctx.save();
@@ -1516,7 +1630,7 @@
     function drawLabels() {
       state.plan.labels.forEach((lbl) => {
         const p = worldToScreen(lbl.x, lbl.y);
-        const isSel = state.selected?.type === 'label' && state.selected.id === lbl.id;
+        const isSel = isItemSelected('label', lbl.id);
 
         ctx.save();
         ctx.textAlign = 'center';
@@ -1647,38 +1761,48 @@
     function hitTest(wx, wy) {
       const tol = 0.35;
 
-      for (let i = state.plan.devices.length - 1; i >= 0; i--) {
-        const d = state.plan.devices[i];
-        if (Math.hypot(wx - d.x, wy - d.y) <= 0.42) {
-          return { type: 'device', id: d.id, item: d };
+      if (state.layers.network) {
+        for (let i = state.plan.devices.length - 1; i >= 0; i--) {
+          const d = state.plan.devices[i];
+          if (Math.hypot(wx - d.x, wy - d.y) <= 0.42) {
+            return { type: 'device', id: d.id, item: d };
+          }
         }
       }
 
-      for (let i = state.plan.openings.length - 1; i >= 0; i--) {
-        const op = state.plan.openings[i];
-        if (Math.hypot(wx - op.x, wy - op.y) <= Math.max(0.5, op.width / 2)) {
-          return { type: 'opening', id: op.id, item: op };
+      if (state.layers.walls) {
+        for (let i = state.plan.openings.length - 1; i >= 0; i--) {
+          const op = state.plan.openings[i];
+          if (Math.hypot(wx - op.x, wy - op.y) <= Math.max(0.5, op.width / 2)) {
+            return { type: 'opening', id: op.id, item: op };
+          }
         }
       }
 
-      for (let i = state.plan.labels.length - 1; i >= 0; i--) {
-        const lbl = state.plan.labels[i];
-        if (Math.abs(wx - lbl.x) <= 1.1 && Math.abs(wy - lbl.y) <= 0.35) {
-          return { type: 'label', id: lbl.id, item: lbl };
+      if (state.layers.labels) {
+        for (let i = state.plan.labels.length - 1; i >= 0; i--) {
+          const lbl = state.plan.labels[i];
+          if (Math.abs(wx - lbl.x) <= 1.1 && Math.abs(wy - lbl.y) <= 0.35) {
+            return { type: 'label', id: lbl.id, item: lbl };
+          }
         }
       }
 
-      for (let i = state.plan.furniture.length - 1; i >= 0; i--) {
-        const f = state.plan.furniture[i];
-        if (Math.abs(wx - f.x) <= f.w / 2 + 0.12 && Math.abs(wy - f.y) <= f.h / 2 + 0.12) {
-          return { type: 'furniture', id: f.id, item: f };
+      if (state.layers.furniture) {
+        for (let i = state.plan.furniture.length - 1; i >= 0; i--) {
+          const f = state.plan.furniture[i];
+          if (Math.abs(wx - f.x) <= f.w / 2 + 0.12 && Math.abs(wy - f.y) <= f.h / 2 + 0.12) {
+            return { type: 'furniture', id: f.id, item: f };
+          }
         }
       }
 
-      for (let i = state.plan.walls.length - 1; i >= 0; i--) {
-        const w = state.plan.walls[i];
-        if (distToSegment(wx, wy, w.x1, w.y1, w.x2, w.y2) <= tol) {
-          return { type: 'wall', id: w.id, item: w };
+      if (state.layers.walls) {
+        for (let i = state.plan.walls.length - 1; i >= 0; i--) {
+          const w = state.plan.walls[i];
+          if (distToSegment(wx, wy, w.x1, w.y1, w.x2, w.y2) <= tol) {
+            return { type: 'wall', id: w.id, item: w };
+          }
         }
       }
 
@@ -1694,11 +1818,68 @@
 
     function updatePropertiesPanel() {
       const panel = document.getElementById('properties-panel');
+
+      if (state.selectedList.length > 1) {
+        const matOptions = Object.entries(WALL_MATERIALS)
+          .map(([k, m]) => `<option value="${k}">${m.label}</option>`)
+          .join('');
+
+        panel.innerHTML = `
+          <div class="space-y-2.5 bg-slate-800/70 border border-sky-500/40 rounded-xl p-3">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-sky-300">Selección Múltiple (${state.selectedList.length})</span>
+              <button id="multi-clear" class="text-[10px] text-slate-400 hover:text-white">Limpiar</button>
+            </div>
+            <p class="text-[11px] text-slate-400">Arrastra cualquiera en el plano para moverlos juntos o aplica una acción en lote:</p>
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-1">Material para muros seleccionados</label>
+              <div class="flex gap-1.5">
+                <select id="multi-wall-mat" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white text-xs">
+                  ${matOptions}
+                </select>
+                <button id="multi-apply-mat" class="px-2 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold">
+                  Aplicar
+                </button>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 pt-1">
+              <button id="multi-rot" class="py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-100 font-medium text-xs">Rotar 90° (R)</button>
+              <button id="multi-del" class="py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 font-medium text-xs">Eliminar Todos</button>
+            </div>
+          </div>`;
+
+        document.getElementById('multi-clear').onclick = () => {
+          setSingleSelection(null);
+          updatePropertiesPanel();
+          render();
+        };
+        document.getElementById('multi-apply-mat').onclick = () => {
+          const matKey = document.getElementById('multi-wall-mat').value;
+          pushHistory();
+          let count = 0;
+          state.selectedList.forEach((s) => {
+            if (s.type === 'wall') {
+              const w = state.plan.walls.find((x) => x.id === s.id);
+              if (w) {
+                w.material = matKey;
+                w.exterior = matKey === 'concrete';
+                count++;
+              }
+            }
+          });
+          render();
+          showToast(`Material actualizado en ${count} muro(s)`);
+        };
+        document.getElementById('multi-rot').onclick = () => rotateSelected(90);
+        document.getElementById('multi-del').onclick = deleteSelected;
+        return;
+      }
+
       if (!state.selected) {
         panel.innerHTML = `
           <div class="bg-slate-800/40 border border-slate-800 rounded-xl p-3 text-center space-y-1.5">
             <p class="text-slate-300 font-medium">Ningún elemento seleccionado</p>
-            <p class="text-[11px] text-slate-500">Haz clic sobre cualquier muro, puerta, ventana, mueble o dispositivo para editar su red, material, medidas y ficha técnica.</p>
+            <p class="text-[11px] text-slate-500">Haz clic o arrastra una caja en el plano para seleccionar uno o varios elementos.</p>
           </div>`;
         return;
       }
@@ -1738,7 +1919,7 @@
         document.getElementById('prop-uh').onchange = (e) => { pushHistory(); u.height = Math.max(0.5, parseFloat(e.target.value) || u.height); underlayManager.syncControls(); render(); };
         document.getElementById('prop-ulock').onclick = () => {
           u.locked = true;
-          state.selected = null;
+          setSingleSelection(null);
           underlayManager.syncControls();
           updatePropertiesPanel();
           render();
@@ -2006,46 +2187,54 @@
     }
 
     function deleteSelected() {
-      if (!state.selected) return;
+      const targets = state.selectedList.length > 0 ? [...state.selectedList] : (state.selected ? [state.selected] : []);
+      if (!targets.length) return;
       pushHistory();
-      const { type, id } = state.selected;
-      if (type === 'wall') state.plan.walls = state.plan.walls.filter((x) => x.id !== id);
-      if (type === 'opening') state.plan.openings = state.plan.openings.filter((x) => x.id !== id);
-      if (type === 'furniture') state.plan.furniture = state.plan.furniture.filter((x) => x.id !== id);
-      if (type === 'device') {
-        state.plan.devices = state.plan.devices.filter((x) => x.id !== id);
-        state.hiddenHeatmapDeviceIds.delete(id);
-        if (state.activeSheet === 'heatmap') renderHeatmapFilterControls();
-      }
-      if (type === 'label') state.plan.labels = state.plan.labels.filter((x) => x.id !== id);
-      state.selected = null;
+
+      let removedHeatDev = false;
+      targets.forEach(({ type, id }) => {
+        if (type === 'wall') state.plan.walls = state.plan.walls.filter((x) => x.id !== id);
+        if (type === 'opening') state.plan.openings = state.plan.openings.filter((x) => x.id !== id);
+        if (type === 'furniture') state.plan.furniture = state.plan.furniture.filter((x) => x.id !== id);
+        if (type === 'device') {
+          state.plan.devices = state.plan.devices.filter((x) => x.id !== id);
+          state.hiddenHeatmapDeviceIds.delete(id);
+          removedHeatDev = true;
+        }
+        if (type === 'label') state.plan.labels = state.plan.labels.filter((x) => x.id !== id);
+      });
+
+      if (removedHeatDev && state.activeSheet === 'heatmap') renderHeatmapFilterControls();
+      setSingleSelection(null);
       updatePropertiesPanel();
       render();
-      showToast('Elemento eliminado');
+      showToast(targets.length > 1 ? `${targets.length} elementos eliminados` : 'Elemento eliminado');
     }
 
     function rotateSelected(delta = 90) {
-      if (!state.selected) return;
-      const { type, id } = state.selected;
-      if (type === 'opening') {
-        const op = state.plan.openings.find((x) => x.id === id);
-        if (!op) return;
-        applyOpeningUpdate(rotateDoor90(op, delta));
-        return;
-      }
-      if (type === 'furniture') {
-        const item = state.plan.furniture.find((x) => x.id === id);
-        if (!item) return;
-        pushHistory();
-        item.angle = (((item.angle || 0) + delta) % 360 + 360) % 360;
-        updatePropertiesPanel();
-        render();
-      }
+      const targets = state.selectedList.length > 0 ? [...state.selectedList] : (state.selected ? [state.selected] : []);
+      if (!targets.length) return;
+      pushHistory();
+
+      targets.forEach(({ type, id }) => {
+        if (type === 'opening') {
+          const idx = state.plan.openings.findIndex((x) => x.id === id);
+          if (idx >= 0) state.plan.openings[idx] = rotateDoor90(state.plan.openings[idx], delta);
+        } else if (type === 'furniture') {
+          const item = state.plan.furniture.find((x) => x.id === id);
+          if (item) item.angle = (((item.angle || 0) + delta) % 360 + 360) % 360;
+        }
+      });
+
+      updatePropertiesPanel();
+      render();
+      if (targets.length > 1) showToast(`${targets.length} elementos rotados`);
     }
 
     function setTool(toolName) {
       state.tool = toolName;
       state.draftWallStart = null;
+      state.marquee = null;
       if (toolName !== 'cable') state.draftCablePoints = [];
 
       document.querySelectorAll('.tool-btn').forEach((btn) => {
@@ -2056,7 +2245,7 @@
       });
 
       const hints = {
-        select: 'Selecciona o arrastra muros, puertas (R rotar, F lado, V abatimiento), muebles o nodos Wi-Fi.',
+        select: 'Arrastra caja para selección múltiple o Shift+clic. Arrastra selección para mover en lote.',
         pan: 'Arrastra el lienzo para desplazarte por el plano.',
         wall: 'Haz clic en el inicio del muro y luego clic en el punto final. (Esc para cancelar)',
         cable: 'Haz clic punto por punto para trazar el cable Ethernet Cat5e. Doble clic para finalizar.',
@@ -2119,9 +2308,48 @@
       if (state.tool === 'select') {
         const hit = hitTest(world.x, world.y);
         if (hit) {
-          state.selected = { type: hit.type, id: hit.id };
+          if (e.shiftKey || e.metaKey || e.ctrlKey) {
+            toggleSelectionEntry({ type: hit.type, id: hit.id });
+            state.dragInfo = null;
+            updatePropertiesPanel();
+            render();
+            return;
+          }
+
+          if (!isItemSelected(hit.type, hit.id)) {
+            setSingleSelection({ type: hit.type, id: hit.id });
+          } else {
+            state.selected = { type: hit.type, id: hit.id };
+          }
+
           pushHistory();
-          if (hit.type === 'wall') {
+
+          if (state.selectedList.length > 1) {
+            const snapshots = state.selectedList
+              .map((entry) => {
+                const obj = getResolvedItem(entry);
+                if (!obj) return null;
+                if (entry.type === 'wall') {
+                  return {
+                    entry,
+                    obj,
+                    orig: { x1: obj.x1, y1: obj.y1, x2: obj.x2, y2: obj.y2 },
+                  };
+                }
+                return {
+                  entry,
+                  obj,
+                  orig: { x: obj.x, y: obj.y },
+                };
+              })
+              .filter(Boolean);
+
+            state.dragInfo = {
+              type: 'multi',
+              startWorld: world,
+              snapshots,
+            };
+          } else if (hit.type === 'wall') {
             state.dragInfo = {
               type: 'wall',
               item: hit.item,
@@ -2144,8 +2372,17 @@
             };
           }
         } else {
-          state.selected = null;
+          if (!e.shiftKey) {
+            setSingleSelection(null);
+          }
           state.dragInfo = null;
+          state.marquee = {
+            startX: world.x,
+            startY: world.y,
+            currX: world.x,
+            currY: world.y,
+            additive: Boolean(e.shiftKey),
+          };
         }
         updatePropertiesPanel();
         render();
@@ -2168,8 +2405,29 @@
         return;
       }
 
+      if (state.marquee) {
+        state.marquee.currX = world.x;
+        state.marquee.currY = world.y;
+        render();
+        return;
+      }
+
       if (state.dragInfo) {
-        if (state.dragInfo.type === 'wall') {
+        if (state.dragInfo.type === 'multi') {
+          const dx = snapValue(world.x - state.dragInfo.startWorld.x);
+          const dy = snapValue(world.y - state.dragInfo.startWorld.y);
+          state.dragInfo.snapshots.forEach(({ entry, obj, orig }) => {
+            if (entry.type === 'wall') {
+              obj.x1 = orig.x1 + dx;
+              obj.y1 = orig.y1 + dy;
+              obj.x2 = orig.x2 + dx;
+              obj.y2 = orig.y2 + dy;
+            } else {
+              obj.x = orig.x + dx;
+              obj.y = orig.y + dy;
+            }
+          });
+        } else if (state.dragInfo.type === 'wall') {
           const dx = snapValue(world.x - state.dragInfo.startWorld.x);
           const dy = snapValue(world.y - state.dragInfo.startWorld.y);
           state.dragInfo.item.x1 = state.dragInfo.orig.x1 + dx;
@@ -2195,6 +2453,33 @@
     });
 
     canvas.addEventListener('pointerup', () => {
+      if (state.marquee) {
+        const xMin = Math.min(state.marquee.startX, state.marquee.currX);
+        const xMax = Math.max(state.marquee.startX, state.marquee.currX);
+        const yMin = Math.min(state.marquee.startY, state.marquee.currY);
+        const yMax = Math.max(state.marquee.startY, state.marquee.currY);
+
+        if (Math.hypot(xMax - xMin, yMax - yMin) > 0.08) {
+          const boxed = collectItemsInBox(xMin, xMax, yMin, yMax);
+          if (state.marquee.additive) {
+            boxed.forEach((b) => {
+              if (!isItemSelected(b.type, b.id)) {
+                state.selectedList.push(b);
+              }
+            });
+          } else {
+            state.selectedList = boxed;
+          }
+          state.selected = state.selectedList[state.selectedList.length - 1] || null;
+          updatePropertiesPanel();
+          if (state.selectedList.length > 0) {
+            showToast(`${state.selectedList.length} elemento(s) seleccionado(s)`);
+          }
+        }
+        state.marquee = null;
+        render();
+      }
+
       state.isPanning = false;
       state.dragInfo = null;
     });
@@ -2253,6 +2538,7 @@
       if (e.key === 'Escape') {
         state.draftWallStart = null;
         state.draftCablePoints = [];
+        state.marquee = null;
         setTool('select');
       }
     });
@@ -2281,7 +2567,7 @@
         flipX: false,
         flipSwing: false,
       });
-      state.selected = { type: 'opening', id };
+      setSingleSelection({ type: 'opening', id });
       setTool('select');
       updatePropertiesPanel();
       render();
@@ -2304,7 +2590,7 @@
         h: preset.h,
         angle: 0,
       });
-      state.selected = { type: 'furniture', id };
+      setSingleSelection({ type: 'furniture', id });
       setTool('select');
       updatePropertiesPanel();
       render();
@@ -2327,7 +2613,7 @@
         sourceUrl: devSpec.sourceUrl || null,
         specsSnapshot: devSpec.specsSnapshot || null,
       });
-      state.selected = { type: 'device', id };
+      setSingleSelection({ type: 'device', id });
       if (state.activeSheet === 'heatmap') renderHeatmapFilterControls();
       setTool('select');
       updatePropertiesPanel();
@@ -2338,7 +2624,7 @@
       pushHistory();
       const id = uid('lbl');
       state.plan.labels.push({ id, text: 'NUEVA ÁREA', sub: '0.00 × 0.00 m', x: state.plan.width / 2, y: state.plan.depth / 2 });
-      state.selected = { type: 'label', id };
+      setSingleSelection({ type: 'label', id });
       setTool('select');
       updatePropertiesPanel();
       render();
@@ -2396,7 +2682,7 @@
     document.getElementById('btn-restore').addEventListener('click', () => {
       pushHistory();
       state.plan = createInitialPlan();
-      state.selected = null;
+      setSingleSelection(null);
       state.hiddenHeatmapDeviceIds.clear();
       if (state.activeSheet === 'heatmap') renderHeatmapFilterControls();
       updatePropertiesPanel();
@@ -2502,7 +2788,7 @@
           if (parsed && Array.isArray(parsed.walls)) {
             pushHistory();
             state.plan = parsed;
-            state.selected = null;
+            setSingleSelection(null);
             state.hiddenHeatmapDeviceIds.clear();
             if (state.activeSheet === 'heatmap') renderHeatmapFilterControls();
             updatePropertiesPanel();
@@ -2549,7 +2835,7 @@
         getPlan: () => state.plan,
         setPlan: (loadedPlan) => {
           state.plan = loadedPlan;
-          state.selected = null;
+          setSingleSelection(null);
           state.hiddenHeatmapDeviceIds.clear();
           state.history = [];
           state.future = [];
