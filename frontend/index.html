@@ -2849,7 +2849,12 @@
         getDefaultPlan: () => createInitialPlan(),
         onToast: showToast,
       });
-      await versionManager.init();
+      try {
+        await versionManager.init();
+      } catch (err) {
+        console.error('Error al inicializar ProjectVersionManager:', err);
+        showToast('No se pudieron cargar los proyectos desde el servidor');
+      }
     };
   </script>
 </body>
