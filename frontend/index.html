@@ -348,6 +348,89 @@
         </div>
       </section>
 
+      <!-- SECCIÓN: PRECARGA / CALCO DE PLANO DESDE FOTO -->
+      <section id="sec-underlay" class="bg-purple-950/15 border border-purple-900/40 rounded-xl overflow-hidden">
+        <div class="flex items-center justify-between px-3 py-2 bg-slate-900/90 border-b border-slate-800/80">
+          <button type="button" data-collapse="body-underlay" class="collapse-btn flex-1 flex items-center justify-between text-left text-[11px] font-bold uppercase tracking-wider text-purple-300 hover:text-purple-200">
+            <span>Plano desde Foto (Calco)</span>
+            <span class="chev font-mono text-slate-400">▸</span>
+          </button>
+          <button type="button" data-float-target="sec-underlay" title="Convertir en ventana flotante" class="float-toggle-btn ml-2 px-1.5 py-0.5 rounded bg-slate-800 hover:bg-purple-600/30 text-[10px] font-mono text-purple-300">
+            ⧉
+          </button>
+        </div>
+        <div id="body-underlay" class="hidden p-2.5 space-y-2 text-xs">
+          <label class="w-full py-1.5 px-2.5 rounded-lg bg-purple-600/25 hover:bg-purple-600/40 border border-purple-500/40 text-xs font-semibold text-purple-200 flex items-center justify-center cursor-pointer transition">
+            <span>+ Subir Foto / Croquis de Plano</span>
+            <input id="inp-underlay-file" type="file" accept="image/*" class="hidden" />
+          </label>
+
+          <div id="underlay-empty-state" class="text-[11px] text-slate-400 bg-slate-900/70 border border-slate-800 rounded-lg p-2">
+            Sube una imagen o captura de tu plano para escalarla en metros y calcar los muros encima.
+          </div>
+
+          <div id="underlay-controls" class="hidden space-y-2 bg-slate-900/90 border border-slate-800 rounded-lg p-2">
+            <div class="flex items-center justify-between gap-1">
+              <span id="lbl-underlay-name" class="text-[11px] font-semibold text-white truncate">plano.png</span>
+              <button type="button" id="btn-underlay-remove" class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 hover:bg-rose-500/30">
+                Quitar
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] text-slate-300">
+              <label class="flex items-center gap-1.5 cursor-pointer">
+                <input id="chk-underlay-visible" type="checkbox" checked class="accent-purple-400" />
+                <span>Visible</span>
+              </label>
+              <label class="flex items-center gap-1.5 cursor-pointer">
+                <input id="chk-underlay-locked" type="checkbox" class="accent-purple-400" />
+                <span>Bloquear</span>
+              </label>
+              <label class="flex items-center gap-1 cursor-pointer">
+                <input id="chk-underlay-ratio" type="checkbox" checked class="accent-purple-400" />
+                <span>Proporción</span>
+              </label>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-[10px] text-slate-400 mb-0.5">
+                <span>Opacidad</span>
+                <span id="lbl-underlay-opacity" class="font-mono text-purple-300">42%</span>
+              </div>
+              <input id="rng-underlay-opacity" type="range" min="10" max="95" value="42" class="w-full accent-purple-400" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5">
+              <div>
+                <label class="block text-[10px] text-slate-400">Ancho Real (m)</label>
+                <input id="inp-underlay-w" type="number" step="0.10" min="0.5" value="20.00" class="w-full bg-slate-950 border border-slate-700 rounded px-1.5 py-1 font-mono text-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400">Fondo Real (m)</label>
+                <input id="inp-underlay-h" type="number" step="0.10" min="0.5" value="8.00" class="w-full bg-slate-950 border border-slate-700 rounded px-1.5 py-1 font-mono text-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400">Origen X (m)</label>
+                <input id="inp-underlay-x" type="number" step="0.10" value="0.00" class="w-full bg-slate-950 border border-slate-700 rounded px-1.5 py-1 font-mono text-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400">Origen Y (m)</label>
+                <input id="inp-underlay-y" type="number" step="0.10" value="0.00" class="w-full bg-slate-950 border border-slate-700 rounded px-1.5 py-1 font-mono text-white" />
+              </div>
+            </div>
+
+            <div class="flex gap-1.5">
+              <button type="button" id="btn-underlay-fit-terrain" class="flex-1 py-1 px-2 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-purple-200">
+                Ajustar al Terreno
+              </button>
+              <button type="button" id="btn-underlay-rotate" class="py-1 px-2 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-slate-200">
+                Rotar 90°
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- SECCIÓN 5: CABLEADO ETHERNET CAT5E -->
       <section id="sec-cable" class="bg-slate-950/70 border border-slate-800 rounded-xl overflow-hidden mt-auto">
         <div class="flex items-center justify-between px-3 py-2 bg-slate-900/90 border-b border-slate-800/80">
@@ -515,6 +598,7 @@
     import { ProjectVersionManager } from './src/api-manager.js';
     import { HardwareCatalogSearch } from './src/catalog-search.js';
     import { SmartWifiHeatmapTool, WALL_MATERIALS } from './src/wifi-heatmap.js';
+    import { PhotoUnderlayManager } from './src/photo-underlay.js';
     import {
       normalizeDoor,
       rotateDoor90,
@@ -791,6 +875,13 @@
       future: [],
     };
 
+    const underlayManager = new PhotoUnderlayManager({
+      getPlan: () => state.plan,
+      pushHistory: () => pushHistory(),
+      onRender: () => render(),
+      onToast: (msg) => showToast(msg),
+    });
+
     const uid = (prefix = 'id') => `${prefix}_${Math.random().toString(36).slice(2, 9)}`;
 
     function getDeviceRole(dev) {
@@ -822,6 +913,7 @@
       return {
         width: 20.0,
         depth: 8.0,
+        underlay: null,
         walls: [
           { id: 'w_front_left', x1: 0.0, y1: 0.0, x2: 0.6, y2: 0.0, thickness: 0.18, exterior: true, material: 'concrete' },
           { id: 'w_front_mid', x1: 5.4, y1: 0.0, x2: 20.0, y2: 0.0, thickness: 0.18, exterior: true, material: 'concrete' },
@@ -1007,6 +1099,7 @@
       updateUndoRedoButtons();
       updatePropertiesPanel();
       updateCableStats();
+      underlayManager.syncControls();
       render();
       showToast('Cambio deshecho');
     }
@@ -1019,6 +1112,7 @@
       updateUndoRedoButtons();
       updatePropertiesPanel();
       updateCableStats();
+      underlayManager.syncControls();
       render();
       showToast('Cambio rehecho');
     }
@@ -1111,6 +1205,8 @@
       const p1 = worldToScreen(state.plan.width, 0);
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(p0.x, p0.y, p1.x - p0.x, p1.y - p0.y);
+
+      underlayManager.draw(ctx, state.plan, worldToScreen, state.zoom);
 
       if (state.layers.furniture) drawFurniture();
       if (state.layers.walls) {
@@ -1586,6 +1682,13 @@
         }
       }
 
+      const u = state.plan.underlay;
+      if (u && u.visible && !u.locked && u.dataUrl) {
+        if (wx >= u.x && wx <= u.x + u.width && wy >= u.y && wy <= u.y + u.height) {
+          return { type: 'underlay', id: 'underlay', item: u };
+        }
+      }
+
       return null;
     }
 
@@ -1601,7 +1704,47 @@
       }
 
       const { type, id } = state.selected;
-      if (type === 'device') {
+      if (type === 'underlay') {
+        const u = state.plan.underlay;
+        if (!u) return;
+        panel.innerHTML = `
+          <div class="space-y-2.5 bg-slate-800/60 border border-purple-700/50 rounded-xl p-3">
+            <div class="font-semibold text-purple-300">Plano de Referencia (Foto)</div>
+            <div class="text-[11px] text-slate-300 truncate">${u.name || 'Imagen'}</div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Origen X (m)</label>
+                <input id="prop-ux" type="number" step="0.05" value="${u.x.toFixed(2)}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 font-mono text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Origen Y (m)</label>
+                <input id="prop-uy" type="number" step="0.05" value="${u.y.toFixed(2)}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 font-mono text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Ancho (m)</label>
+                <input id="prop-uw" type="number" step="0.10" min="0.5" value="${u.width.toFixed(2)}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 font-mono text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Fondo (m)</label>
+                <input id="prop-uh" type="number" step="0.10" min="0.5" value="${u.height.toFixed(2)}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 font-mono text-white" />
+              </div>
+            </div>
+            <button id="prop-ulock" class="w-full py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 font-medium">Bloquear Imagen para Calcar</button>
+          </div>`;
+
+        document.getElementById('prop-ux').onchange = (e) => { pushHistory(); u.x = parseFloat(e.target.value) || 0; underlayManager.syncControls(); render(); };
+        document.getElementById('prop-uy').onchange = (e) => { pushHistory(); u.y = parseFloat(e.target.value) || 0; underlayManager.syncControls(); render(); };
+        document.getElementById('prop-uw').onchange = (e) => { pushHistory(); u.width = Math.max(0.5, parseFloat(e.target.value) || u.width); underlayManager.syncControls(); render(); };
+        document.getElementById('prop-uh').onchange = (e) => { pushHistory(); u.height = Math.max(0.5, parseFloat(e.target.value) || u.height); underlayManager.syncControls(); render(); };
+        document.getElementById('prop-ulock').onclick = () => {
+          u.locked = true;
+          state.selected = null;
+          underlayManager.syncControls();
+          updatePropertiesPanel();
+          render();
+          showToast('Imagen bloqueada para calcar');
+        };
+      } else if (type === 'device') {
         const d = state.plan.devices.find((x) => x.id === id);
         if (!d) return;
         const role = getDeviceRole(d);
@@ -1985,6 +2128,13 @@
               startWorld: world,
               orig: { x1: hit.item.x1, y1: hit.item.y1, x2: hit.item.x2, y2: hit.item.y2 },
             };
+          } else if (hit.type === 'underlay') {
+            state.dragInfo = {
+              type: 'underlay',
+              item: hit.item,
+              offsetX: world.x - hit.item.x,
+              offsetY: world.y - hit.item.y,
+            };
           } else {
             state.dragInfo = {
               type: hit.type,
@@ -2026,6 +2176,10 @@
           state.dragInfo.item.y1 = state.dragInfo.orig.y1 + dy;
           state.dragInfo.item.x2 = state.dragInfo.orig.x2 + dx;
           state.dragInfo.item.y2 = state.dragInfo.orig.y2 + dy;
+        } else if (state.dragInfo.type === 'underlay') {
+          state.dragInfo.item.x = snapValue(world.x - state.dragInfo.offsetX);
+          state.dragInfo.item.y = snapValue(world.y - state.dragInfo.offsetY);
+          underlayManager.syncControls();
         } else {
           state.dragInfo.item.x = snapValue(world.x - state.dragInfo.offsetX);
           state.dragInfo.item.y = snapValue(world.y - state.dragInfo.offsetY);
@@ -2247,6 +2401,7 @@
       if (state.activeSheet === 'heatmap') renderHeatmapFilterControls();
       updatePropertiesPanel();
       updateCableStats();
+      underlayManager.syncControls();
       fitToScreen();
       showToast('Plano base 20.00 × 8.00 m restaurado');
     });
@@ -2352,6 +2507,7 @@
             if (state.activeSheet === 'heatmap') renderHeatmapFilterControls();
             updatePropertiesPanel();
             updateCableStats();
+            underlayManager.syncControls();
             fitToScreen();
             showToast('Proyecto JSON importado');
           }
@@ -2380,6 +2536,8 @@
       fitToScreen();
       updateCableStats();
       updateUndoRedoButtons();
+      underlayManager.bindUI();
+      underlayManager.syncControls();
 
       const catalogSearch = new HardwareCatalogSearch({
         onPlaceDevice: addDeviceToPlan,
@@ -2399,6 +2557,7 @@
           updateUndoRedoButtons();
           updatePropertiesPanel();
           updateCableStats();
+          underlayManager.syncControls();
           fitToScreen();
         },
         getDefaultPlan: () => createInitialPlan(),
