@@ -434,6 +434,8 @@
         <span>•</span>
         <span><strong class="text-slate-200">R</strong> Rotar 90°</span>
         <span>•</span>
+        <span><strong class="text-slate-200">F / V</strong> Invertir</span>
+        <span>•</span>
         <span><strong class="text-slate-200">Esc</strong> Cancelar trazo</span>
       </div>
     </main>
@@ -513,6 +515,14 @@
     import { ProjectVersionManager } from './src/api-manager.js';
     import { HardwareCatalogSearch } from './src/catalog-search.js';
     import { SmartWifiHeatmapTool, WALL_MATERIALS } from './src/wifi-heatmap.js';
+    import {
+      normalizeDoor,
+      rotateDoor90,
+      toggleDoorSide,
+      toggleDoorSwing,
+      renderDoorInspectorHTML,
+      bindDoorInspectorEvents,
+    } from './src/door-controls.js';
 
     const canvas = document.getElementById('cad-canvas');
     const ctx = canvas.getContext('2d');
@@ -551,6 +561,10 @@
       bay_window: 'Ventanal Piso-Techo',
       sliding_window: 'Ventana Corrediza',
     };
+
+    function isSwingDoorType(type) {
+      return type === 'door' || type === 'double_door';
+    }
 
     function renderFurnitureThumbnail(type) {
       const p = FURNITURE_PRESETS[type] || { w: 1, h: 1 };
@@ -787,6 +801,23 @@
       return heatmapTool.getDefaultNetwork(dev);
     }
 
+    function getSelectedOpeningItem() {
+      if (!state.selected || state.selected.type !== 'opening' || !Array.isArray(state.plan?.openings)) {
+        return null;
+      }
+      return state.plan.openings.find((x) => x.id === state.selected.id) || null;
+    }
+
+    function applyOpeningUpdate(updatedOpening) {
+      if (!Array.isArray(state.plan?.openings) || !updatedOpening) return;
+      pushHistory();
+      state.plan.openings = state.plan.openings.map((item) =>
+        item.id === updatedOpening.id ? { ...item, ...updatedOpening } : item
+      );
+      updatePropertiesPanel();
+      render();
+    }
+
     function createInitialPlan() {
       return {
         width: 20.0,
@@ -811,20 +842,20 @@
           { id: 'w_bed_div', x1: 15.2, y1: 4.2, x2: 20.0, y2: 4.2, thickness: 0.15, exterior: false, material: 'brick' },
         ],
         openings: [
-          { id: 'op_garage', type: 'garage_door', x: 3.0, y: 0.0, width: 4.8, angle: 0, label: 'Portón Cochera' },
-          { id: 'op_main_door', type: 'door', x: 6.9, y: 0.0, width: 1.0, angle: 0, label: 'Entrada Principal' },
-          { id: 'op_door_garage_in', type: 'door', x: 6.0, y: 2.3, width: 0.9, angle: 90 },
-          { id: 'op_door_service', type: 'door', x: 6.0, y: 6.6, width: 0.9, angle: 90 },
-          { id: 'op_door_bath1', type: 'door', x: 12.2, y: 4.4, width: 0.8, angle: 0 },
-          { id: 'op_door_bath2', type: 'door', x: 15.2, y: 5.0, width: 0.8, angle: 90 },
-          { id: 'op_door_guest', type: 'door', x: 12.2, y: 3.2, width: 0.85, angle: 180 },
-          { id: 'op_door_master', type: 'door', x: 15.2, y: 4.0, width: 0.9, angle: 90 },
-          { id: 'op_door_sec', type: 'door', x: 15.2, y: 3.4, width: 0.9, angle: 90 },
-          { id: 'op_win_sala', type: 'window', x: 9.5, y: 0.0, width: 2.0, angle: 0 },
-          { id: 'op_win_ventanal', type: 'bay_window', x: 13.2, y: 0.0, width: 2.6, angle: 0 },
-          { id: 'op_win_sec', type: 'window', x: 17.6, y: 0.0, width: 2.0, angle: 0 },
-          { id: 'op_win_kitchen', type: 'window', x: 9.2, y: 8.0, width: 1.8, angle: 0 },
-          { id: 'op_win_master', type: 'window', x: 17.6, y: 8.0, width: 2.0, angle: 0 },
+          { id: 'op_garage', type: 'garage_door', x: 3.0, y: 0.0, width: 4.8, angle: 0, flipX: false, flipSwing: false, label: 'Portón Cochera' },
+          { id: 'op_main_door', type: 'door', x: 6.9, y: 0.0, width: 1.0, angle: 0, flipX: false, flipSwing: false, label: 'Entrada Principal' },
+          { id: 'op_door_garage_in', type: 'door', x: 6.0, y: 2.3, width: 0.9, angle: 90, flipX: false, flipSwing: false },
+          { id: 'op_door_service', type: 'door', x: 6.0, y: 6.6, width: 0.9, angle: 90, flipX: false, flipSwing: false },
+          { id: 'op_door_bath1', type: 'door', x: 12.2, y: 4.4, width: 0.8, angle: 0, flipX: false, flipSwing: false },
+          { id: 'op_door_bath2', type: 'door', x: 15.2, y: 5.0, width: 0.8, angle: 90, flipX: false, flipSwing: false },
+          { id: 'op_door_guest', type: 'door', x: 12.2, y: 3.2, width: 0.85, angle: 180, flipX: false, flipSwing: false },
+          { id: 'op_door_master', type: 'door', x: 15.2, y: 4.0, width: 0.9, angle: 90, flipX: false, flipSwing: false },
+          { id: 'op_door_sec', type: 'door', x: 15.2, y: 3.4, width: 0.9, angle: 90, flipX: false, flipSwing: false },
+          { id: 'op_win_sala', type: 'window', x: 9.5, y: 0.0, width: 2.0, angle: 0, flipX: false, flipSwing: false },
+          { id: 'op_win_ventanal', type: 'bay_window', x: 13.2, y: 0.0, width: 2.6, angle: 0, flipX: false, flipSwing: false },
+          { id: 'op_win_sec', type: 'window', x: 17.6, y: 0.0, width: 2.0, angle: 0, flipX: false, flipSwing: false },
+          { id: 'op_win_kitchen', type: 'window', x: 9.2, y: 8.0, width: 1.8, angle: 0, flipX: false, flipSwing: false },
+          { id: 'op_win_master', type: 'window', x: 17.6, y: 8.0, width: 2.0, angle: 0, flipX: false, flipSwing: false },
         ],
         furniture: [
           { id: 'f_car1', type: 'car', x: 1.8, y: 2.6, w: 1.85, h: 4.2, angle: 0, label: 'Auto 1' },
@@ -1177,15 +1208,19 @@
 
     function drawOpenings() {
       state.plan.openings.forEach((op) => {
-        const pos = worldToScreen(op.x, op.y);
-        const isSel = state.selected?.type === 'opening' && state.selected.id === op.id;
-        const pxW = op.width * state.zoom;
+        const d = normalizeDoor(op);
+        const pos = worldToScreen(d.x, d.y);
+        const isSel = state.selected?.type === 'opening' && state.selected.id === d.id;
+        const pxW = d.width * state.zoom;
+        const sx = d.flipX ? -1 : 1;
+        const sy = d.flipSwing ? -1 : 1;
 
         ctx.save();
         ctx.translate(pos.x, pos.y);
-        ctx.rotate((-op.angle * Math.PI) / 180);
+        ctx.rotate((-d.angle * Math.PI) / 180);
+        ctx.scale(sx, sy);
 
-        if (op.type === 'door') {
+        if (d.type === 'door') {
           ctx.fillStyle = '#0f172a';
           ctx.fillRect(-pxW / 2, -5, pxW, 10);
           ctx.strokeStyle = isSel ? '#38bdf8' : '#fbbf24';
@@ -1201,7 +1236,7 @@
           ctx.arc(-pxW / 2, 0, pxW, -Math.PI / 2, 0);
           ctx.stroke();
           ctx.setLineDash([]);
-        } else if (op.type === 'double_door') {
+        } else if (d.type === 'double_door') {
           ctx.fillStyle = '#0f172a';
           ctx.fillRect(-pxW / 2, -5, pxW, 10);
           const half = pxW / 2;
@@ -1213,24 +1248,24 @@
           ctx.moveTo(half, 0);
           ctx.lineTo(half, -half);
           ctx.stroke();
-        } else if (op.type === 'sliding_door') {
+        } else if (d.type === 'sliding_door') {
           ctx.fillStyle = '#0f172a';
           ctx.fillRect(-pxW / 2, -5, pxW, 10);
           ctx.strokeStyle = isSel ? '#38bdf8' : '#f59e0b';
           ctx.lineWidth = 2;
           ctx.strokeRect(-pxW / 2, -3, pxW * 0.55, 4);
           ctx.strokeRect(-pxW * 0.05, 0, pxW * 0.55, 4);
-        } else if (op.type === 'window' || op.type === 'bay_window' || op.type === 'sliding_window') {
+        } else if (d.type === 'window' || d.type === 'bay_window' || d.type === 'sliding_window') {
           ctx.fillStyle = '#0f172a';
           ctx.fillRect(-pxW / 2, -4, pxW, 8);
-          ctx.strokeStyle = isSel ? '#38bdf8' : op.type === 'bay_window' ? '#22d3ee' : '#34d399';
-          ctx.lineWidth = op.type === 'bay_window' ? 2.5 : 2;
+          ctx.strokeStyle = isSel ? '#38bdf8' : d.type === 'bay_window' ? '#22d3ee' : '#34d399';
+          ctx.lineWidth = d.type === 'bay_window' ? 2.5 : 2;
           ctx.strokeRect(-pxW / 2, -3, pxW, 6);
           ctx.beginPath();
           ctx.moveTo(-pxW / 2, 0);
           ctx.lineTo(pxW / 2, 0);
           ctx.stroke();
-        } else if (op.type === 'garage_door') {
+        } else if (d.type === 'garage_door') {
           ctx.strokeStyle = isSel ? '#38bdf8' : '#64748b';
           ctx.lineWidth = 2;
           ctx.setLineDash([6, 4]);
@@ -1711,11 +1746,14 @@
         };
         document.getElementById('prop-delete').onclick = deleteSelected;
       } else if (type === 'opening') {
-        const item = state.plan.openings.find((x) => x.id === id);
-        if (!item) return;
+        const rawItem = state.plan.openings.find((x) => x.id === id);
+        if (!rawItem) return;
+        const item = normalizeDoor(rawItem);
+        const doorControlsHtml = isSwingDoorType(item.type) ? renderDoorInspectorHTML(item) : '';
+
         panel.innerHTML = `
           <div class="space-y-2.5 bg-slate-800/60 border border-slate-700/70 rounded-xl p-3">
-            <div class="font-semibold text-amber-400">Puerta / Ventana</div>
+            <div class="font-semibold text-amber-400">${OPENING_LABELS[item.type] || 'Puerta / Ventana'}</div>
             <div class="flex justify-center bg-slate-950 rounded-lg p-2 border border-slate-800">
               ${renderOpeningThumbnail(item.type)}
             </div>
@@ -1739,15 +1777,25 @@
                 <input id="prop-ia" type="number" step="45" value="${item.angle || 0}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 font-mono text-white" />
               </div>
             </div>
-            <button id="prop-rot" class="w-full py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 font-medium">Rotar 90° (Tecla R)</button>
+            ${doorControlsHtml}
+            ${!isSwingDoorType(item.type) ? `<button id="prop-rot" class="w-full py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 font-medium">Rotar 90° (Tecla R)</button>` : ''}
             <button id="prop-delete" class="w-full py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 font-medium">Eliminar Elemento</button>
           </div>`;
 
-        document.getElementById('prop-ix').onchange = (e) => { pushHistory(); item.x = parseFloat(e.target.value) || 0; render(); };
-        document.getElementById('prop-iy').onchange = (e) => { pushHistory(); item.y = parseFloat(e.target.value) || 0; render(); };
-        document.getElementById('prop-iw').onchange = (e) => { pushHistory(); item.width = parseFloat(e.target.value) || 0.9; render(); };
-        document.getElementById('prop-ia').onchange = (e) => { pushHistory(); item.angle = parseFloat(e.target.value) || 0; render(); };
-        document.getElementById('prop-rot').onclick = rotateSelected;
+        document.getElementById('prop-ix').onchange = (e) => { pushHistory(); rawItem.x = parseFloat(e.target.value) || 0; render(); };
+        document.getElementById('prop-iy').onchange = (e) => { pushHistory(); rawItem.y = parseFloat(e.target.value) || 0; render(); };
+        document.getElementById('prop-iw').onchange = (e) => { pushHistory(); rawItem.width = parseFloat(e.target.value) || 0.9; render(); };
+        document.getElementById('prop-ia').onchange = (e) => { pushHistory(); rawItem.angle = parseFloat(e.target.value) || 0; updatePropertiesPanel(); render(); };
+
+        if (isSwingDoorType(item.type)) {
+          bindDoorInspectorEvents({
+            container: panel,
+            getSelectedDoor: () => state.plan.openings.find((x) => x.id === id) || null,
+            updateSelectedDoor: applyOpeningUpdate,
+          });
+        } else {
+          document.getElementById('prop-rot').onclick = rotateSelected;
+        }
         document.getElementById('prop-delete').onclick = deleteSelected;
       } else if (type === 'furniture') {
         const item = state.plan.furniture.find((x) => x.id === id);
@@ -1833,17 +1881,23 @@
       showToast('Elemento eliminado');
     }
 
-    function rotateSelected() {
+    function rotateSelected(delta = 90) {
       if (!state.selected) return;
       const { type, id } = state.selected;
-      const list = type === 'opening' ? state.plan.openings : type === 'furniture' ? state.plan.furniture : null;
-      if (!list) return;
-      const item = list.find((x) => x.id === id);
-      if (!item) return;
-      pushHistory();
-      item.angle = ((item.angle || 0) + 90) % 360;
-      updatePropertiesPanel();
-      render();
+      if (type === 'opening') {
+        const op = state.plan.openings.find((x) => x.id === id);
+        if (!op) return;
+        applyOpeningUpdate(rotateDoor90(op, delta));
+        return;
+      }
+      if (type === 'furniture') {
+        const item = state.plan.furniture.find((x) => x.id === id);
+        if (!item) return;
+        pushHistory();
+        item.angle = (((item.angle || 0) + delta) % 360 + 360) % 360;
+        updatePropertiesPanel();
+        render();
+      }
     }
 
     function setTool(toolName) {
@@ -1859,7 +1913,7 @@
       });
 
       const hints = {
-        select: 'Selecciona o arrastra muros, puertas, muebles o nodos Wi-Fi.',
+        select: 'Selecciona o arrastra muros, puertas (R rotar, F lado, V abatimiento), muebles o nodos Wi-Fi.',
         pan: 'Arrastra el lienzo para desplazarte por el plano.',
         wall: 'Haz clic en el inicio del muro y luego clic en el punto final. (Esc para cancelar)',
         cable: 'Haz clic punto por punto para trazar el cable Ethernet Cat5e. Doble clic para finalizar.',
@@ -2017,10 +2071,31 @@
 
     window.addEventListener('keydown', (e) => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
-      if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
-      if (e.key.toLowerCase() === 'r') rotateSelected();
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+      if (e.key === 'Delete' || e.key === 'Backspace') { deleteSelected(); return; }
+
+      const key = e.key.toLowerCase();
+      if (key === 'r') {
+        e.preventDefault();
+        rotateSelected(e.shiftKey ? -90 : 90);
+        return;
+      }
+
+      const selOp = getSelectedOpeningItem();
+      if (selOp && isSwingDoorType(selOp.type)) {
+        if (key === 'f') {
+          e.preventDefault();
+          applyOpeningUpdate(toggleDoorSide(selOp));
+          return;
+        }
+        if (key === 'v') {
+          e.preventDefault();
+          applyOpeningUpdate(toggleDoorSwing(selOp));
+          return;
+        }
+      }
+
       if (e.key === 'Escape') {
         state.draftWallStart = null;
         state.draftCablePoints = [];
@@ -2049,6 +2124,8 @@
         y: snapValue(state.plan.depth / 2),
         width,
         angle: 0,
+        flipX: false,
+        flipSwing: false,
       });
       state.selected = { type: 'opening', id };
       setTool('select');
