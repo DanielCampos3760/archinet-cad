@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ArchiNet CAD 2D — Editor de Planos 20×8m</title>
+  <title>ArchiNet CAD 2D — Editor de Planos y Red</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -22,7 +22,6 @@
     };
   </script>
   <style>
-    /* Estilos técnicos tipo CAD y barras de desplazamiento */
     body {
       font-family: 'Inter', sans-serif;
       user-select: none;
@@ -51,33 +50,57 @@
     .cad-cursor-grabbing {
       cursor: grabbing;
     }
-    .cad-cursor-move {
-      cursor: move;
+    .floating-panel {
+      position: fixed;
+      z-index: 40;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
     }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 h-screen w-screen flex flex-col">
 
-  <!-- BARRA SUPERIOR DE HERRAMIENTAS Y EXPORTACIÓN -->
+  <!-- BARRA SUPERIOR -->
   <header class="h-14 bg-slate-900 border-b border-slate-800 px-3 flex items-center justify-between gap-2 shrink-0 z-20">
-    <!-- Marca y dimensiones -->
-    <div class="flex items-center gap-3">
+    <div class="flex items-center gap-2">
       <div class="flex items-center gap-2 bg-sky-500/10 border border-sky-500/30 px-2.5 py-1.5 rounded-lg">
         <svg class="w-5 h-5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M3 3h18v18H3z" />
           <path d="M3 9h18M9 21V9" />
         </svg>
-        <div>
-          <span class="font-bold text-sm tracking-tight text-white">ArchiNet <span class="text-sky-400">CAD</span></span>
-        </div>
+        <span class="font-bold text-sm tracking-tight text-white">ArchiNet <span class="text-sky-400">CAD</span></span>
       </div>
-      <div class="hidden md:flex items-center gap-2 text-xs font-mono bg-slate-800/80 px-2.5 py-1 rounded-md border border-slate-700/70 text-slate-300">
-        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span>Terreno: 20.00m × 8.00m</span>
+
+      <button id="btn-toggle-sidebars" title="Mostrar / ocultar paneles laterales" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition">
+        Paneles
+      </button>
+
+      <!-- Selector de Hoja: Plano CAD vs Mapa de Calor Wi-Fi -->
+      <div class="flex items-center bg-slate-950 p-0.5 rounded-xl border border-slate-800 text-xs">
+        <button id="sheet-cad" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white font-semibold transition">
+          Plano CAD
+        </button>
+        <button id="sheet-heatmap" class="px-2.5 py-1 rounded-lg text-slate-300 hover:text-cyan-300 font-semibold transition">
+          Mapa de Calor Wi-Fi
+        </button>
+      </div>
+
+      <!-- Selector Multi-Casa y Versiones -->
+      <div class="hidden xl:flex items-center gap-1.5 text-xs bg-slate-800/90 px-2.5 py-1 rounded-lg border border-slate-700/80">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" title="Conectado a PostgreSQL"></span>
+        <select id="sel-project" class="bg-transparent text-white font-semibold focus:outline-none max-w-[145px] truncate cursor-pointer">
+          <option>Cargando proyectos...</option>
+        </select>
+        <button id="btn-new-project" title="Crear nueva casa / plano" class="px-1.5 py-0.5 rounded bg-slate-700 hover:bg-sky-600 text-sky-300 hover:text-white font-bold transition">+</button>
+        <span class="text-slate-600">|</span>
+        <select id="sel-version" class="bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 font-mono text-[11px] text-amber-300 focus:outline-none max-w-[110px]">
+          <option>v1</option>
+        </select>
+        <button id="btn-save-version" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition">
+          Guardar v+
+        </button>
       </div>
     </div>
 
-    <!-- Controles centrales: Deshacer, Rehacer, Snap, Zoom -->
     <div class="flex items-center gap-1.5 bg-slate-800/70 p-1 rounded-xl border border-slate-700/70">
       <button id="btn-undo" title="Deshacer (Ctrl+Z)" class="p-2 rounded-lg hover:bg-slate-700 text-slate-300 hover:text-white disabled:opacity-40 transition">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
@@ -86,63 +109,58 @@
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>
       </button>
       <div class="h-4 w-px bg-slate-700 mx-0.5"></div>
-      <label class="flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-slate-700/70 cursor-pointer text-xs text-slate-300" title="Ajuste magnético a cuadrícula">
+      <label class="flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-slate-700/70 cursor-pointer text-xs text-slate-300">
         <input id="chk-snap" type="checkbox" checked class="accent-sky-500 rounded" />
         <span class="hidden sm:inline">Imán</span>
         <select id="sel-snap" class="bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-[11px] font-mono text-sky-300 focus:outline-none">
+          <option value="0.05">0.05m</option>
           <option value="0.10">0.10m</option>
           <option value="0.25" selected>0.25m</option>
           <option value="0.50">0.50m</option>
         </select>
       </label>
       <div class="h-4 w-px bg-slate-700 mx-0.5"></div>
-      <button id="btn-zoom-out" title="Alejar" class="p-1.5 rounded-lg hover:bg-slate-700 text-slate-300">
+      <button id="btn-zoom-out" class="p-1.5 rounded-lg hover:bg-slate-700 text-slate-300">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3M8 11h6"/></svg>
       </button>
       <span id="lbl-zoom" class="text-xs font-mono px-1 text-slate-300 min-w-[44px] text-center">100%</span>
-      <button id="btn-zoom-in" title="Acercar" class="p-1.5 rounded-lg hover:bg-slate-700 text-slate-300">
+      <button id="btn-zoom-in" class="p-1.5 rounded-lg hover:bg-slate-700 text-slate-300">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></svg>
       </button>
-      <button id="btn-fit" title="Centrar plano" class="px-2 py-1 text-xs rounded-lg hover:bg-slate-700 text-sky-400 font-medium">
+      <button id="btn-fit" class="px-2 py-1 text-xs rounded-lg hover:bg-slate-700 text-sky-400 font-medium">
         Centrar
       </button>
     </div>
 
-    <!-- Botones de Exportación y Restaurar -->
     <div class="flex items-center gap-1.5">
-      <button id="btn-restore" title="Restaurar plano original 20×8m" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-amber-500/20 text-amber-300 border border-slate-700 hover:border-amber-500/40 text-xs font-medium flex items-center gap-1.5 transition">
-        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-        <span class="hidden lg:inline">Restaurar 20×8m</span>
+      <button id="btn-restore" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-amber-500/20 text-amber-300 border border-slate-700 text-xs font-medium flex items-center gap-1.5 transition">
+        <span class="hidden lg:inline">Restaurar Base</span>
       </button>
 
-      <div class="relative group">
-        <button id="btn-export-menu" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg shadow-sky-900/30 transition">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span>Exportar / Guardar</span>
+      <div class="relative">
+        <button id="btn-export-menu" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+          <span>Exportar</span>
         </button>
-        <!-- Menú desplegable de exportación -->
         <div id="export-dropdown" class="hidden absolute right-0 mt-1.5 w-56 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl py-1.5 z-50">
-          <div class="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Formatos CAD y Vectorial</div>
           <button id="exp-dxf" class="w-full px-3 py-2 text-left text-xs hover:bg-slate-800 flex items-center justify-between text-slate-200">
-            <span>Exportar DXF (AutoCAD / SketchUp)</span>
-            <span class="font-mono text-[10px] text-sky-400 bg-sky-500/10 px-1.5 py-0.5 rounded">.dxf</span>
+            <span>Exportar DXF (AutoCAD)</span>
+            <span class="font-mono text-[10px] text-sky-400">.dxf</span>
           </button>
           <button id="exp-svg" class="w-full px-3 py-2 text-left text-xs hover:bg-slate-800 flex items-center justify-between text-slate-200">
             <span>Exportar SVG Vectorial</span>
-            <span class="font-mono text-[10px] text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">.svg</span>
+            <span class="font-mono text-[10px] text-emerald-400">.svg</span>
           </button>
           <button id="exp-png" class="w-full px-3 py-2 text-left text-xs hover:bg-slate-800 flex items-center justify-between text-slate-200">
             <span>Exportar Imagen HD</span>
-            <span class="font-mono text-[10px] text-purple-400 bg-purple-500/10 px-1.5 py-0.5 rounded">.png</span>
+            <span class="font-mono text-[10px] text-purple-400">.png</span>
           </button>
           <div class="my-1 border-t border-slate-800"></div>
-          <div class="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Proyecto Editable</div>
           <button id="exp-json" class="w-full px-3 py-2 text-left text-xs hover:bg-slate-800 flex items-center justify-between text-slate-200">
-            <span>Guardar Proyecto JSON</span>
-            <span class="font-mono text-[10px] text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded">.json</span>
+            <span>Descargar JSON</span>
+            <span class="font-mono text-[10px] text-amber-400">.json</span>
           </button>
           <label class="w-full px-3 py-2 text-left text-xs hover:bg-slate-800 flex items-center justify-between text-slate-200 cursor-pointer">
-            <span>Cargar Proyecto JSON...</span>
+            <span>Importar JSON...</span>
             <span class="font-mono text-[10px] text-slate-400">Abrir</span>
             <input id="imp-json" type="file" accept=".json" class="hidden" />
           </label>
@@ -154,105 +172,194 @@
   <!-- CONTENEDOR PRINCIPAL -->
   <div class="flex-1 flex overflow-hidden relative">
 
-    <!-- BARRA LATERAL IZQUIERDA: HERRAMIENTAS Y PALETA -->
-    <aside id="left-sidebar" class="w-64 sm:w-72 bg-slate-900/95 border-r border-slate-800 flex flex-col shrink-0 z-10 overflow-y-auto">
-      
-      <!-- Herramientas Principales -->
-      <div class="p-3 border-b border-slate-800">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Herramientas CAD</div>
-        <div class="grid grid-cols-2 gap-1.5">
-          <button data-tool="select" class="tool-btn active flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium bg-sky-600 text-white border border-sky-500 transition">
-            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/><path d="m13 13 6 6"/></svg>
-            <span>Seleccionar</span>
-          </button>
-          <button data-tool="pan" class="tool-btn flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/70 transition">
-            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
-            <span>Mover Vista</span>
-          </button>
-          <button data-tool="wall" class="tool-btn flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/70 transition">
-            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="8" rx="1"/><path d="M9 8v8M15 8v8"/></svg>
-            <span>Dibujar Muro</span>
-          </button>
-          <button data-tool="cable" class="tool-btn flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/70 transition">
-            <svg class="w-4 h-4 shrink-0 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16"/><path d="M4 15h16"/><circle cx="7" cy="9" r="2"/><circle cx="17" cy="9" r="2"/><path d="M9 9h6"/></svg>
-            <span>Cable / Medir</span>
-          </button>
-        </div>
-      </div>
+    <!-- BARRA LATERAL IZQUIERDA (MENÚS ABATIBLES + DESACOPLABLES) -->
+    <aside id="left-sidebar" class="w-80 bg-slate-900/95 border-r border-slate-800 flex flex-col shrink-0 z-10 overflow-y-auto p-2.5 space-y-2">
 
-      <!-- Paleta de Arquitectura (Puertas, Ventanas, Etiquetas) -->
-      <div class="p-3 border-b border-slate-800">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Arquitectura y Vanos</div>
-        <div class="grid grid-cols-2 gap-1.5">
-          <button data-add-opening="door" class="palette-btn flex items-center gap-2 px-2.5 py-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700/70 text-xs text-slate-200 transition">
-            <span class="w-3 h-3 rounded-sm border-2 border-amber-400 inline-block"></span>
-            <span>Puerta (0.9m)</span>
+      <!-- SECCIÓN 1: HERRAMIENTAS Y MUROS -->
+      <section id="sec-tools" class="bg-slate-950/60 border border-slate-800 rounded-xl overflow-hidden">
+        <div class="flex items-center justify-between px-3 py-2 bg-slate-900/90 border-b border-slate-800/80">
+          <button type="button" data-collapse="body-tools" class="collapse-btn flex-1 flex items-center justify-between text-left text-[11px] font-bold uppercase tracking-wider text-slate-300 hover:text-white">
+            <span>Herramientas y Muros</span>
+            <span class="chev font-mono text-slate-400">▾</span>
           </button>
-          <button data-add-opening="window" class="palette-btn flex items-center gap-2 px-2.5 py-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700/70 text-xs text-slate-200 transition">
-            <span class="w-3 h-3 rounded-sm border-2 border-emerald-400 inline-block"></span>
-            <span>Ventana (1.8m)</span>
-          </button>
-          <button data-add-opening="garage_door" class="palette-btn flex items-center gap-2 px-2.5 py-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700/70 text-xs text-slate-200 transition">
-            <span class="w-3 h-3 rounded-sm border border-dashed border-slate-400 inline-block"></span>
-            <span>Portón Cochera</span>
-          </button>
-          <button id="btn-add-label" class="palette-btn flex items-center gap-2 px-2.5 py-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700/70 text-xs text-slate-200 transition">
-            <span class="font-mono font-bold text-sky-400 text-xs">Aa</span>
-            <span>Etiqueta Área</span>
+          <button type="button" data-float-target="sec-tools" title="Convertir en ventana flotante" class="float-toggle-btn ml-2 px-1.5 py-0.5 rounded bg-slate-800 hover:bg-sky-600/30 text-[10px] font-mono text-sky-300">
+            ⧉
           </button>
         </div>
-      </div>
+        <div id="body-tools" class="p-2.5 space-y-2">
+          <div class="grid grid-cols-2 gap-1.5">
+            <button data-tool="select" class="tool-btn active flex items-center justify-center px-2.5 py-1.5 rounded-lg text-xs font-medium bg-sky-600 text-white border border-sky-500 transition">
+              <span>Seleccionar</span>
+            </button>
+            <button data-tool="pan" class="tool-btn flex items-center justify-center px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/70 transition">
+              <span>Mover Vista</span>
+            </button>
+            <button data-tool="wall" class="tool-btn flex items-center justify-center px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/70 transition">
+              <span>Dibujar Muro</span>
+            </button>
+            <button data-tool="cable" class="tool-btn flex items-center justify-center px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/70 transition">
+              <span>Cable / Medir</span>
+            </button>
+          </div>
 
-      <!-- Paleta de Red Wi-Fi y Smart Home -->
-      <div class="p-3 border-b border-slate-800">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-[11px] font-semibold uppercase tracking-wider text-cyan-400">Red Wi-Fi y Smart Home</span>
-          <span class="text-[10px] font-mono text-slate-400">Clic para añadir</span>
+          <div class="bg-slate-900 border border-slate-800 rounded-lg p-2">
+            <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Material del muro nuevo (afecta Wi-Fi)</label>
+            <select id="sel-wall-material" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-white focus:outline-none">
+              <option value="concrete">Concreto Armado / Carga (-18 dB)</option>
+              <option value="brick" selected>Ladrillo / Block (-12 dB)</option>
+              <option value="drywall">Tablaroca / Yeso (-4.5 dB)</option>
+              <option value="glass">Vidrio Templado / Cancel (-3.5 dB)</option>
+              <option value="wood">Madera / Celosía (-4.0 dB)</option>
+            </select>
+          </div>
         </div>
-        <div class="grid grid-cols-2 gap-1.5">
-          <button data-add-device="modem" class="flex items-center gap-2 px-2.5 py-2 rounded-lg bg-cyan-950/50 hover:bg-cyan-900/50 border border-cyan-700/50 text-xs text-cyan-100 transition">
-            <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 shrink-0"></span>
-            <span class="truncate">Módem Fibra</span>
-          </button>
-          <button data-add-device="deco" class="flex items-center gap-2 px-2.5 py-2 rounded-lg bg-sky-950/50 hover:bg-sky-900/50 border border-sky-700/50 text-xs text-sky-100 transition">
-            <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shrink-0"></span>
-            <span class="truncate">Nodo Deco</span>
-          </button>
-          <button data-add-device="echo_hub" class="flex items-center gap-2 px-2.5 py-2 rounded-lg bg-indigo-950/50 hover:bg-indigo-900/50 border border-indigo-700/50 text-xs text-indigo-100 transition">
-            <span class="w-2.5 h-2.5 rounded-sm bg-indigo-400 shrink-0"></span>
-            <span class="truncate">Echo Hub</span>
-          </button>
-          <button data-add-device="echo_dot" class="flex items-center gap-2 px-2.5 py-2 rounded-lg bg-violet-950/50 hover:bg-violet-900/50 border border-violet-700/50 text-xs text-violet-100 transition">
-            <span class="w-2.5 h-2.5 rounded-full bg-violet-400 shrink-0"></span>
-            <span class="truncate">Echo Dot / Pop</span>
-          </button>
-          <button data-add-device="smart_switch" class="col-span-2 flex items-center gap-2 px-2.5 py-2 rounded-lg bg-amber-950/40 hover:bg-amber-900/40 border border-amber-700/40 text-xs text-amber-100 transition">
-            <span class="w-2.5 h-2.5 rounded-sm bg-amber-400 shrink-0"></span>
-            <span>Foco / Apagador Inteligente Wi-Fi</span>
-          </button>
-        </div>
-      </div>
+      </section>
 
-      <!-- Paleta de Mobiliario -->
-      <div class="p-3 border-b border-slate-800">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Mobiliario Básico</div>
-        <div class="grid grid-cols-2 gap-1.5 text-xs">
-          <button data-add-furniture="bed_king" class="px-2.5 py-1.5 rounded-lg bg-slate-800/70 hover:bg-slate-700 border border-slate-700/60 text-left text-slate-300 truncate">🛏️ Cama Matrimonial</button>
-          <button data-add-furniture="bed_single" class="px-2.5 py-1.5 rounded-lg bg-slate-800/70 hover:bg-slate-700 border border-slate-700/60 text-left text-slate-300 truncate">🛌 Cama Individual</button>
-          <button data-add-furniture="sofa" class="px-2.5 py-1.5 rounded-lg bg-slate-800/70 hover:bg-slate-700 border border-slate-700/60 text-left text-slate-300 truncate">🛋️ Sillón Sala</button>
-          <button data-add-furniture="kitchen_set" class="px-2.5 py-1.5 rounded-lg bg-slate-800/70 hover:bg-slate-700 border border-slate-700/60 text-left text-slate-300 truncate">🍳 Estufa / Tarja</button>
-          <button data-add-furniture="bath_set" class="px-2.5 py-1.5 rounded-lg bg-slate-800/70 hover:bg-slate-700 border border-slate-700/60 text-left text-slate-300 truncate">🚽 WC + Lavabo</button>
-          <button data-add-furniture="car" class="px-2.5 py-1.5 rounded-lg bg-slate-800/70 hover:bg-slate-700 border border-slate-700/60 text-left text-slate-300 truncate">🚗 Auto Cochera</button>
+      <!-- SECCIÓN 2: BUSCADOR REAL DE EQUIPOS -->
+      <section id="sec-catalog" class="bg-cyan-950/15 border border-cyan-900/40 rounded-xl overflow-hidden">
+        <div class="flex items-center justify-between px-3 py-2 bg-slate-900/90 border-b border-slate-800/80">
+          <button type="button" data-collapse="body-catalog" class="collapse-btn flex-1 flex items-center justify-between text-left text-[11px] font-bold uppercase tracking-wider text-cyan-400 hover:text-cyan-300">
+            <span>Buscador Real de Equipos</span>
+            <span class="chev font-mono text-slate-400">▾</span>
+          </button>
+          <button type="button" data-float-target="sec-catalog" title="Convertir en ventana flotante" class="float-toggle-btn ml-2 px-1.5 py-0.5 rounded bg-slate-800 hover:bg-cyan-600/30 text-[10px] font-mono text-cyan-300">
+            ⧉
+          </button>
         </div>
-      </div>
+        <div id="body-catalog" class="p-2.5 space-y-2">
+          <div class="flex gap-1">
+            <input id="inp-catalog-search" type="text" placeholder="Ej. Deco BE22, Módem Infinitum, Echo Hub..." class="flex-1 min-w-0 bg-slate-900 border border-slate-700 focus:border-sky-500 rounded-lg px-2 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none" />
+            <button id="btn-catalog-search" class="px-2 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition">
+              Buscar
+            </button>
+            <button id="btn-catalog-web" title="Forzar consulta en la web" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-xs font-semibold transition">
+              Web
+            </button>
+          </div>
+          <div id="catalog-results" class="space-y-1.5 max-h-44 overflow-y-auto pr-0.5"></div>
+        </div>
+      </section>
 
-      <!-- Resumen de Cableado Ethernet Cat5e -->
-      <div class="p-3 mt-auto bg-slate-950/70 border-t border-slate-800">
-        <div class="flex items-center justify-between mb-1">
-          <span class="text-[11px] font-semibold uppercase tracking-wider text-cyan-400">Cableado Ethernet Cat5e</span>
-          <span id="badge-cable-status" class="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-mono">Activo</span>
+      <!-- SECCIÓN 3: PUERTAS Y VENTANAS CON VISTA PREVIA -->
+      <section id="sec-openings" class="bg-slate-950/60 border border-slate-800 rounded-xl overflow-hidden">
+        <div class="flex items-center justify-between px-3 py-2 bg-slate-900/90 border-b border-slate-800/80">
+          <button type="button" data-collapse="body-openings" class="collapse-btn flex-1 flex items-center justify-between text-left text-[11px] font-bold uppercase tracking-wider text-amber-300 hover:text-amber-200">
+            <span>Puertas y Ventanas</span>
+            <span class="chev font-mono text-slate-400">▸</span>
+          </button>
+          <button type="button" data-float-target="sec-openings" title="Convertir en ventana flotante" class="float-toggle-btn ml-2 px-1.5 py-0.5 rounded bg-slate-800 hover:bg-amber-600/30 text-[10px] font-mono text-amber-200">
+            ⧉
+          </button>
         </div>
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5 space-y-1.5">
+        <div id="body-openings" class="hidden p-2.5 space-y-2">
+          <div class="flex items-center gap-2.5 bg-slate-900 border border-slate-800 rounded-lg p-2">
+            <div id="opening-preview-box" class="w-16 h-12 rounded bg-slate-950 border border-slate-700 flex items-center justify-center shrink-0"></div>
+            <div class="flex-1 min-w-0 space-y-1">
+              <div id="opening-preview-title" class="text-xs font-semibold text-white truncate">Puerta Abatible</div>
+              <div id="opening-preview-sub" class="text-[10px] font-mono text-amber-300">Ancho: 0.90 m</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5 text-xs">
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-0.5">Tipo</label>
+              <select id="sel-opening-kind" class="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-white">
+                <option value="door">Puerta Abatible</option>
+                <option value="double_door">Puerta Doble Hoja</option>
+                <option value="sliding_door">Puerta Corrediza</option>
+                <option value="garage_door">Portón Cochera</option>
+                <option value="window">Ventana Estándar</option>
+                <option value="bay_window">Ventanal Piso-Techo</option>
+                <option value="sliding_window">Ventana Corrediza</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-0.5">Ancho (m)</label>
+              <input id="inp-opening-width" type="number" step="0.05" min="0.40" max="8.00" value="0.90" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 font-mono text-white" />
+            </div>
+          </div>
+          <div class="flex gap-1.5">
+            <button id="btn-insert-opening" class="flex-1 py-1.5 px-2 rounded-lg bg-amber-600/25 hover:bg-amber-600/40 border border-amber-500/40 text-xs font-semibold text-amber-200 transition">
+              + Insertar Vano
+            </button>
+            <button id="btn-add-label" class="py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-sky-300 font-semibold transition">
+              + Etiqueta
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECCIÓN 4: MOBILIARIO Y VEHÍCULOS CON VISTA PREVIA CAD -->
+      <section id="sec-furniture" class="bg-slate-950/60 border border-slate-800 rounded-xl overflow-hidden">
+        <div class="flex items-center justify-between px-3 py-2 bg-slate-900/90 border-b border-slate-800/80">
+          <button type="button" data-collapse="body-furniture" class="collapse-btn flex-1 flex items-center justify-between text-left text-[11px] font-bold uppercase tracking-wider text-emerald-300 hover:text-emerald-200">
+            <span>Mobiliario y Autos</span>
+            <span class="chev font-mono text-slate-400">▸</span>
+          </button>
+          <button type="button" data-float-target="sec-furniture" title="Convertir en ventana flotante" class="float-toggle-btn ml-2 px-1.5 py-0.5 rounded bg-slate-800 hover:bg-emerald-600/30 text-[10px] font-mono text-emerald-200">
+            ⧉
+          </button>
+        </div>
+        <div id="body-furniture" class="hidden p-2.5 space-y-2">
+          <!-- Tarjeta de Vista Previa del Mueble / Auto Seleccionado -->
+          <div class="flex items-center gap-2.5 bg-slate-900 border border-slate-800 rounded-lg p-2">
+            <div id="furniture-preview-box" class="w-16 h-14 rounded bg-slate-950 border border-slate-700 flex items-center justify-center shrink-0"></div>
+            <div class="flex-1 min-w-0">
+              <div id="furniture-preview-title" class="text-xs font-semibold text-white truncate">Cama King Size</div>
+              <div id="furniture-preview-dims" class="text-[11px] font-mono text-emerald-300">2.00 × 2.00 m</div>
+              <div id="furniture-preview-zone" class="text-[10px] text-slate-400">Recámara</div>
+            </div>
+          </div>
+
+          <select id="sel-furniture-catalog" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none">
+            <optgroup label="Recámara">
+              <option value="bed_king">Cama King Size (2.00 × 2.00m)</option>
+              <option value="bed_queen">Cama Matrimonial / Queen (1.50 × 1.90m)</option>
+              <option value="bed_single">Cama Individual (1.00 × 1.90m)</option>
+              <option value="nightstand">Buró / Mesa de Noche (0.50 × 0.45m)</option>
+              <option value="closet">Clóset / Ropero (1.80 × 0.60m)</option>
+              <option value="desk">Escritorio / Setup PC (1.40 × 0.70m)</option>
+            </optgroup>
+            <optgroup label="Sala y Comedor">
+              <option value="sofa">Sillón 3 Plazas (2.20 × 0.90m)</option>
+              <option value="sofa_l">Sillón Escuadra L (2.50 × 1.80m)</option>
+              <option value="dining_6">Comedor 6 Sillas (1.80 × 0.95m)</option>
+              <option value="tv_stand">Mueble TV / Pantalla (1.60 × 0.45m)</option>
+            </optgroup>
+            <optgroup label="Cocina y Lavado">
+              <option value="kitchen_set">Barra / Tarja Cocina (2.40 × 0.65m)</option>
+              <option value="stove">Estufa 6 Quemadores (0.80 × 0.65m)</option>
+              <option value="fridge">Refrigerador (0.85 × 0.80m)</option>
+              <option value="washer">Lavadora / Centro Lavado (0.70 × 0.70m)</option>
+            </optgroup>
+            <optgroup label="Baño y Cochera">
+              <option value="bath_set">Módulo Baño Completo (1.50 × 2.20m)</option>
+              <option value="wc">Inodoro WC (0.45 × 0.70m)</option>
+              <option value="sink">Lavabo (0.65 × 0.50m)</option>
+              <option value="shower">Regadera / Cancel (1.00 × 1.00m)</option>
+              <option value="car">Auto Sedán (1.85 × 4.30m)</option>
+              <option value="suv">Camioneta SUV (2.00 × 4.70m)</option>
+            </optgroup>
+          </select>
+
+          <button id="btn-insert-furniture" class="w-full py-1.5 px-3 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition">
+            + Añadir al Plano
+          </button>
+        </div>
+      </section>
+
+      <!-- SECCIÓN 5: CABLEADO ETHERNET CAT5E -->
+      <section id="sec-cable" class="bg-slate-950/70 border border-slate-800 rounded-xl overflow-hidden mt-auto">
+        <div class="flex items-center justify-between px-3 py-2 bg-slate-900/90 border-b border-slate-800/80">
+          <button type="button" data-collapse="body-cable" class="collapse-btn flex-1 flex items-center justify-between text-left text-[11px] font-bold uppercase tracking-wider text-cyan-400 hover:text-cyan-300">
+            <span>Cableado Ethernet Cat5e</span>
+            <span class="chev font-mono text-slate-400">▾</span>
+          </button>
+          <button type="button" data-float-target="sec-cable" title="Convertir en ventana flotante" class="float-toggle-btn ml-2 px-1.5 py-0.5 rounded bg-slate-800 hover:bg-cyan-600/30 text-[10px] font-mono text-cyan-300">
+            ⧉
+          </button>
+        </div>
+        <div id="body-cable" class="p-2.5 space-y-1.5">
           <div class="flex justify-between text-xs">
             <span class="text-slate-400">Tramo Horizontal (2D):</span>
             <span id="lbl-cable-2d" class="font-mono font-semibold text-white">0.00 m</span>
@@ -269,17 +376,16 @@
             <button id="btn-edit-cable" class="flex-1 py-1 px-2 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/30 border border-cyan-500/40 text-[11px] font-medium text-cyan-200 transition">
               Redibujar Ruta
             </button>
-            <button id="btn-auto-cable" class="py-1 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-slate-300 transition" title="Conectar automáticamente Módem → Deco Principal → Deco Satélite">
+            <button id="btn-auto-cable" class="py-1 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-slate-300 transition">
               Auto
             </button>
           </div>
         </div>
-      </div>
+      </section>
     </aside>
 
-    <!-- LIENZO CENTRAL INTERACTIVO (CANVAS CAD) -->
+    <!-- LIENZO CENTRAL -->
     <main class="flex-1 relative bg-[#090d16] overflow-hidden flex flex-col">
-      <!-- Barra flotante superior dentro del canvas (Coordenadas y Tips) -->
       <div class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-10">
         <div id="tool-hint" class="pointer-events-auto bg-slate-900/90 backdrop-blur-md border border-slate-700/80 px-3 py-1.5 rounded-xl text-xs text-slate-200 shadow-lg flex items-center gap-2">
           <span class="w-2 h-2 rounded-full bg-sky-400"></span>
@@ -290,18 +396,41 @@
           <span>X: <strong id="coord-x" class="text-sky-400">0.00</strong> m</span>
           <span>Y: <strong id="coord-y" class="text-sky-400">0.00</strong> m</span>
           <span class="hidden sm:inline text-slate-500">|</span>
-          <span class="hidden sm:inline text-emerald-400">Frente (Y=0) abajo</span>
+          <span id="lbl-terrain-dims" class="hidden sm:inline text-emerald-400">Terreno: 20.00m × 8.00m</span>
         </div>
       </div>
 
-      <!-- Canvas Principal -->
+      <!-- Barra de la Hoja Mapa de Calor Wi-Fi con filtro por red y dispositivos -->
+      <div id="heatmap-toolbar" class="hidden absolute top-14 left-3 right-3 bg-slate-900/95 backdrop-blur-md border border-cyan-500/40 px-3 py-2 rounded-xl flex flex-col gap-2 z-10 shadow-xl text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="font-semibold text-cyan-300">Mapa de Calor Wi-Fi:</span>
+            <select id="sel-wifi-band" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 font-mono text-white">
+              <option value="5ghz" selected>Banda 5 GHz (concreto -18dB, ladrillo -12dB)</option>
+              <option value="2.4ghz">Banda 2.4 GHz (concreto -12dB, ladrillo -8dB)</option>
+            </select>
+          </div>
+          <div id="heatmap-stats" class="flex items-center gap-3 font-mono text-[11px]">
+            <span class="text-emerald-400">Buena: --%</span>
+            <span class="text-amber-300">Media: --%</span>
+            <span class="text-rose-400">Zona muerta: --%</span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 pt-1.5 border-t border-slate-800">
+          <span class="text-[11px] font-semibold text-slate-400">Redes / Equipos activos:</span>
+          <div id="heatmap-network-filters" class="flex flex-wrap items-center gap-1.5"></div>
+          <span class="text-slate-700">|</span>
+          <div id="heatmap-device-filters" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+      </div>
+
       <div id="canvas-wrapper" class="w-full h-full relative">
         <canvas id="cad-canvas" class="block w-full h-full"></canvas>
       </div>
 
-      <!-- Controles flotantes inferiores (Vista Rápida Capas en móvil) -->
       <div class="absolute bottom-3 left-3 bg-slate-900/90 backdrop-blur-md border border-slate-800 px-3 py-1.5 rounded-xl text-[11px] text-slate-400 flex items-center gap-3 shadow-lg">
-        <span><strong class="text-slate-200">Supr</strong> Eliminar seleccionado</span>
+        <span><strong class="text-slate-200">Supr</strong> Eliminar</span>
         <span>•</span>
         <span><strong class="text-slate-200">R</strong> Rotar 90°</span>
         <span>•</span>
@@ -309,118 +438,336 @@
       </div>
     </main>
 
-    <!-- BARRA LATERAL DERECHA: CAPAS Y PROPIEDADES DEL ELEMENTO -->
-    <aside class="w-64 bg-slate-900/95 border-l border-slate-800 flex flex-col shrink-0 z-10 overflow-y-auto hidden md:flex">
-      
-      <!-- Panel de Capas -->
-      <div class="p-3 border-b border-slate-800">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2.5">Capas del Plano</div>
-        <div class="space-y-1.5 text-xs">
-          <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/70 cursor-pointer">
-            <span class="flex items-center gap-2 text-slate-200">
-              <span class="w-2.5 h-2.5 rounded-sm bg-slate-200"></span>
-              Muros y Vanos
-            </span>
-            <input type="checkbox" data-layer="walls" checked class="layer-toggle accent-sky-500" />
-          </label>
-          <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/70 cursor-pointer">
-            <span class="flex items-center gap-2 text-slate-200">
-              <span class="w-2.5 h-2.5 rounded-sm bg-amber-400"></span>
-              Mobiliario y Autos
-            </span>
-            <input type="checkbox" data-layer="furniture" checked class="layer-toggle accent-sky-500" />
-          </label>
-          <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/70 cursor-pointer">
-            <span class="flex items-center gap-2 text-slate-200">
-              <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
-              Red Wi-Fi y Cableado
-            </span>
-            <input type="checkbox" data-layer="network" checked class="layer-toggle accent-sky-500" />
-          </label>
-          <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/70 cursor-pointer">
-            <span class="flex items-center gap-2 text-slate-200">
-              <span class="w-2.5 h-2.5 rounded-full bg-sky-500/40 border border-sky-400"></span>
-              Cobertura Wi-Fi (Est.)
-            </span>
-            <input type="checkbox" data-layer="wifi_range" checked class="layer-toggle accent-sky-500" />
-          </label>
-          <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/70 cursor-pointer">
-            <span class="flex items-center gap-2 text-slate-200">
-              <span class="w-2.5 h-2.5 rounded-sm bg-rose-400"></span>
-              Cotas y Medidas
-            </span>
-            <input type="checkbox" data-layer="dimensions" checked class="layer-toggle accent-sky-500" />
-          </label>
-          <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/70 cursor-pointer">
-            <span class="flex items-center gap-2 text-slate-200">
-              <span class="w-2.5 h-2.5 rounded-sm bg-indigo-400"></span>
-              Etiquetas de Cuartos
-            </span>
-            <input type="checkbox" data-layer="labels" checked class="layer-toggle accent-sky-500" />
-          </label>
-          <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/70 cursor-pointer">
-            <span class="flex items-center gap-2 text-slate-200">
-              <span class="w-2.5 h-2.5 rounded-sm border border-slate-500"></span>
-              Cuadrícula Métrica
-            </span>
-            <input type="checkbox" data-layer="grid" checked class="layer-toggle accent-sky-500" />
-          </label>
-        </div>
-      </div>
+    <!-- BARRA LATERAL DERECHA: CAPAS Y PROPIEDADES ABATIBLES + FLOTANTES -->
+    <aside id="right-sidebar" class="w-80 bg-slate-900/95 border-l border-slate-800 flex flex-col shrink-0 z-10 overflow-y-auto p-2.5 space-y-2 hidden md:flex">
 
-      <!-- Inspector de Propiedades -->
-      <div class="p-3 flex-1 flex flex-col">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Propiedades</div>
-        <div id="properties-panel" class="flex-1 text-xs text-slate-400">
-          <div class="bg-slate-800/40 border border-slate-800 rounded-xl p-3 text-center space-y-1.5">
-            <p class="text-slate-300 font-medium">Ningún elemento seleccionado</p>
-            <p class="text-[11px] text-slate-500">Selecciona un muro, puerta, mueble, etiqueta o dispositivo de red para editar sus dimensiones exactas en metros.</p>
+      <section id="sec-layers" class="bg-slate-950/60 border border-slate-800 rounded-xl overflow-hidden">
+        <div class="flex items-center justify-between px-3 py-2 bg-slate-900/90 border-b border-slate-800/80">
+          <button type="button" data-collapse="body-layers" class="collapse-btn flex-1 flex items-center justify-between text-left text-[11px] font-bold uppercase tracking-wider text-slate-300 hover:text-white">
+            <span>Capas del Plano</span>
+            <span class="chev font-mono text-slate-400">▾</span>
+          </button>
+          <button type="button" data-float-target="sec-layers" title="Convertir en ventana flotante" class="float-toggle-btn ml-2 px-1.5 py-0.5 rounded bg-slate-800 hover:bg-sky-600/30 text-[10px] font-mono text-sky-300">
+            ⧉
+          </button>
+        </div>
+        <div id="body-layers" class="p-2">
+          <div class="grid grid-cols-2 gap-1 text-xs">
+            <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/70 cursor-pointer">
+              <span class="text-slate-200">Muros</span>
+              <input type="checkbox" data-layer="walls" checked class="layer-toggle accent-sky-500" />
+            </label>
+            <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/70 cursor-pointer">
+              <span class="text-slate-200">Muebles</span>
+              <input type="checkbox" data-layer="furniture" checked class="layer-toggle accent-sky-500" />
+            </label>
+            <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/70 cursor-pointer">
+              <span class="text-slate-200">Red Wi-Fi</span>
+              <input type="checkbox" data-layer="network" checked class="layer-toggle accent-sky-500" />
+            </label>
+            <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/70 cursor-pointer">
+              <span class="text-slate-200">Cotas</span>
+              <input type="checkbox" data-layer="dimensions" checked class="layer-toggle accent-sky-500" />
+            </label>
+            <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/70 cursor-pointer">
+              <span class="text-slate-200">Etiquetas</span>
+              <input type="checkbox" data-layer="labels" checked class="layer-toggle accent-sky-500" />
+            </label>
+            <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/70 cursor-pointer">
+              <span class="text-slate-200">Cuadrícula</span>
+              <input type="checkbox" data-layer="grid" checked class="layer-toggle accent-sky-500" />
+            </label>
           </div>
         </div>
-      </div>
+      </section>
+
+      <section id="sec-properties" class="bg-slate-950/60 border border-slate-800 rounded-xl overflow-hidden flex-1 flex flex-col">
+        <div class="flex items-center justify-between px-3 py-2 bg-slate-900/90 border-b border-slate-800/80">
+          <button type="button" data-collapse="body-properties" class="collapse-btn flex-1 flex items-center justify-between text-left text-[11px] font-bold uppercase tracking-wider text-sky-300 hover:text-sky-200">
+            <span>Ficha Técnica y Propiedades</span>
+            <span class="chev font-mono text-slate-400">▾</span>
+          </button>
+          <button type="button" data-float-target="sec-properties" title="Abrir en ventana flotante ampliada" class="float-toggle-btn ml-2 px-1.5 py-0.5 rounded bg-slate-800 hover:bg-sky-600/30 text-[10px] font-mono text-sky-300">
+            ⧉
+          </button>
+        </div>
+        <div id="body-properties" class="p-2.5 flex-1 text-xs text-slate-400">
+          <div id="properties-panel" class="h-full">
+            <div class="bg-slate-800/40 border border-slate-800 rounded-xl p-3 text-center space-y-1.5">
+              <p class="text-slate-300 font-medium">Ningún elemento seleccionado</p>
+              <p class="text-[11px] text-slate-500">Haz clic sobre cualquier muro, puerta, ventana, mueble o dispositivo para ver su ficha técnica o sacarla a ventana flotante.</p>
+            </div>
+          </div>
+        </div>
+      </section>
     </aside>
   </div>
 
-  <!-- TOAST / NOTIFICACIÓN FLOTANTE -->
+  <!-- TOAST -->
   <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 border border-sky-500/50 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-medium flex items-center gap-2 opacity-0 pointer-events-none transition-opacity duration-200 z-50">
     <span class="w-2 h-2 rounded-full bg-sky-400"></span>
     <span id="toast-msg">Acción completada</span>
   </div>
 
-  <script>
-    /**
-     * ArchiNet CAD 2D — Editor Arquitectónico Interactivo
-     * Sistema de coordenadas del mundo:
-     *   - Origen (0, 0) en la esquina inferior izquierda (Frente izquierdo de la casa).
-     *   - Eje X: 0.00 m a 20.00 m (izquierda a derecha, frente de 20 metros).
-     *   - Eje Y: 0.00 m a 8.00 m (abajo = frente Y=0, arriba = fondo trasero Y=8).
-     */
+  <script type="module">
+    import { ProjectVersionManager } from './src/api-manager.js';
+    import { HardwareCatalogSearch } from './src/catalog-search.js';
+    import { SmartWifiHeatmapTool, WALL_MATERIALS } from './src/wifi-heatmap.js';
 
     const canvas = document.getElementById('cad-canvas');
     const ctx = canvas.getContext('2d');
     const wrapper = document.getElementById('canvas-wrapper');
+    const heatmapTool = new SmartWifiHeatmapTool();
 
-    // Estado global de la aplicación
+    const FURNITURE_PRESETS = {
+      bed_king: { label: 'Cama King Size', short: 'Cama King', w: 2.0, h: 2.0, zone: 'Recámara' },
+      bed_queen: { label: 'Cama Matrimonial', short: 'Cama Mat.', w: 1.5, h: 1.9, zone: 'Recámara' },
+      bed_single: { label: 'Cama Individual', short: 'Cama Ind.', w: 1.0, h: 1.9, zone: 'Recámara' },
+      nightstand: { label: 'Buró / Mesa Noche', short: 'Buró', w: 0.5, h: 0.45, zone: 'Recámara' },
+      closet: { label: 'Clóset / Ropero', short: 'Clóset', w: 1.8, h: 0.6, zone: 'Recámara' },
+      desk: { label: 'Escritorio / Setup', short: 'Escritorio', w: 1.4, h: 0.7, zone: 'Estudio / Recámara' },
+      sofa: { label: 'Sillón 3 Plazas', short: 'Sillón 3P', w: 2.2, h: 0.9, zone: 'Sala' },
+      sofa_l: { label: 'Sillón Escuadra L', short: 'Sillón L', w: 2.5, h: 1.8, zone: 'Sala' },
+      dining_6: { label: 'Comedor 6 Sillas', short: 'Comedor 6S', w: 1.8, h: 0.95, zone: 'Comedor' },
+      tv_stand: { label: 'Mueble TV', short: 'Mueble TV', w: 1.6, h: 0.45, zone: 'Sala' },
+      kitchen_set: { label: 'Barra / Tarja Cocina', short: 'Barra Cocina', w: 2.4, h: 0.65, zone: 'Cocina' },
+      stove: { label: 'Estufa 6 Quemadores', short: 'Estufa', w: 0.8, h: 0.65, zone: 'Cocina' },
+      fridge: { label: 'Refrigerador', short: 'Refri', w: 0.85, h: 0.8, zone: 'Cocina' },
+      washer: { label: 'Lavadora / Lavado', short: 'Lavadora', w: 0.7, h: 0.7, zone: 'Cuarto de Servicio' },
+      bath_set: { label: 'Baño Completo', short: 'Baño', w: 1.5, h: 2.2, zone: 'Baño' },
+      wc: { label: 'Inodoro WC', short: 'WC', w: 0.45, h: 0.7, zone: 'Baño' },
+      sink: { label: 'Lavabo', short: 'Lavabo', w: 0.65, h: 0.5, zone: 'Baño' },
+      shower: { label: 'Regadera / Cancel', short: 'Regadera', w: 1.0, h: 1.0, zone: 'Baño' },
+      car: { label: 'Auto Sedán', short: 'Auto Sedán', w: 1.85, h: 4.3, zone: 'Cochera' },
+      suv: { label: 'Camioneta SUV', short: 'SUV', w: 2.0, h: 4.7, zone: 'Cochera' },
+    };
+
+    const OPENING_LABELS = {
+      door: 'Puerta Abatible',
+      double_door: 'Puerta Doble Hoja',
+      sliding_door: 'Puerta Corrediza',
+      garage_door: 'Portón Cochera',
+      window: 'Ventana Estándar',
+      bay_window: 'Ventanal Piso-Techo',
+      sliding_window: 'Ventana Corrediza',
+    };
+
+    function renderFurnitureThumbnail(type) {
+      const p = FURNITURE_PRESETS[type] || { w: 1, h: 1 };
+      const ratio = p.w / Math.max(0.2, p.h);
+      let rw = 36, rh = 36;
+      if (ratio >= 1) {
+        rw = 44;
+        rh = Math.max(14, Math.min(44, Math.round(44 / ratio)));
+      } else {
+        rh = 42;
+        rw = Math.max(14, Math.min(42, Math.round(42 * ratio)));
+      }
+      const x0 = (56 - rw) / 2;
+      const y0 = (48 - rh) / 2;
+
+      let detail = '';
+      if (type === 'car' || type === 'suv') {
+        detail = `
+          <rect x="${x0 + rw * 0.16}" y="${y0 + rh * 0.22}" width="${rw * 0.68}" height="${rh * 0.46}" rx="2" fill="none" stroke="#38bdf8" stroke-width="1.3"/>
+          <line x1="${x0 + 2}" y1="${y0 + rh * 0.22}" x2="${x0 + rw - 2}" y2="${y0 + rh * 0.22}" stroke="#94a3b8" stroke-width="1.2"/>
+          <line x1="${x0 + 2}" y1="${y0 + rh * 0.68}" x2="${x0 + rw - 2}" y2="${y0 + rh * 0.68}" stroke="#94a3b8" stroke-width="1.2"/>
+        `;
+      } else if (type.startsWith('bed_')) {
+        detail = `
+          <rect x="${x0 + 3}" y="${y0 + 3}" width="${rw * 0.38}" height="6" rx="1" fill="none" stroke="#94a3b8" stroke-width="1.1"/>
+          ${type !== 'bed_single' ? `<rect x="${x0 + rw - rw * 0.38 - 3}" y="${y0 + 3}" width="${rw * 0.38}" height="6" rx="1" fill="none" stroke="#94a3b8" stroke-width="1.1"/>` : ''}
+          <line x1="${x0}" y1="${y0 + 12}" x2="${x0 + rw}" y2="${y0 + 12}" stroke="#64748b" stroke-width="1.1"/>
+        `;
+      } else if (type === 'stove') {
+        detail = `
+          <circle cx="${x0 + rw * 0.28}" cy="${y0 + rh * 0.32}" r="3" fill="none" stroke="#fb923c" stroke-width="1.2"/>
+          <circle cx="${x0 + rw * 0.72}" cy="${y0 + rh * 0.32}" r="3" fill="none" stroke="#fb923c" stroke-width="1.2"/>
+          <circle cx="${x0 + rw * 0.28}" cy="${y0 + rh * 0.70}" r="3" fill="none" stroke="#fb923c" stroke-width="1.2"/>
+          <circle cx="${x0 + rw * 0.72}" cy="${y0 + rh * 0.70}" r="3" fill="none" stroke="#fb923c" stroke-width="1.2"/>
+        `;
+      } else if (type === 'washer') {
+        detail = `<circle cx="28" cy="24" r="9" fill="none" stroke="#38bdf8" stroke-width="1.4"/>`;
+      } else if (type === 'wc') {
+        detail = `<ellipse cx="28" cy="28" rx="6" ry="7" fill="none" stroke="#e2e8f0" stroke-width="1.2"/>`;
+      } else if (type === 'sink') {
+        detail = `<ellipse cx="28" cy="24" rx="8" ry="6" fill="none" stroke="#38bdf8" stroke-width="1.2"/>`;
+      }
+
+      return `<svg width="56" height="48" viewBox="0 0 56 48">
+        <rect x="${x0}" y="${y0}" width="${rw}" height="${rh}" rx="3" fill="rgba(56,189,248,0.16)" stroke="#34d399" stroke-width="1.5"/>
+        ${detail}
+      </svg>`;
+    }
+
+    function renderOpeningThumbnail(type) {
+      if (type === 'door') {
+        return `<svg width="56" height="40" viewBox="0 0 56 40">
+          <line x1="10" y1="30" x2="46" y2="30" stroke="#fbbf24" stroke-width="3"/>
+          <line x1="10" y1="30" x2="10" y2="8" stroke="#f8fafc" stroke-width="2"/>
+          <path d="M 10 8 A 22 22 0 0 1 32 30" fill="none" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="3,2"/>
+        </svg>`;
+      }
+      if (type === 'double_door') {
+        return `<svg width="56" height="40" viewBox="0 0 56 40">
+          <line x1="12" y1="30" x2="12" y2="14" stroke="#f8fafc" stroke-width="2"/>
+          <line x1="44" y1="30" x2="44" y2="14" stroke="#f8fafc" stroke-width="2"/>
+          <path d="M 12 14 A 16 16 0 0 1 28 30" fill="none" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="2,2"/>
+          <path d="M 44 14 A 16 16 0 0 0 28 30" fill="none" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="2,2"/>
+        </svg>`;
+      }
+      if (type === 'garage_door') {
+        return `<svg width="56" height="40" viewBox="0 0 56 40">
+          <line x1="6" y1="22" x2="50" y2="22" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="5,3"/>
+          <path d="M 10 22 L 28 10 L 46 22" fill="none" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="2,2"/>
+        </svg>`;
+      }
+      return `<svg width="56" height="40" viewBox="0 0 56 40">
+        <rect x="8" y="16" width="40" height="8" rx="1" fill="rgba(52,211,153,0.2)" stroke="#34d399" stroke-width="1.6"/>
+        <line x1="8" y1="20" x2="48" y2="20" stroke="#a7f3d0" stroke-width="1.2"/>
+      </svg>`;
+    }
+
+    function updateFurniturePreview() {
+      const sel = document.getElementById('sel-furniture-catalog');
+      if (!sel) return;
+      const key = sel.value;
+      const p = FURNITURE_PRESETS[key] || { label: 'Mueble', w: 1, h: 1, zone: 'General' };
+      document.getElementById('furniture-preview-box').innerHTML = renderFurnitureThumbnail(key);
+      document.getElementById('furniture-preview-title').textContent = p.label;
+      document.getElementById('furniture-preview-dims').textContent = `${p.w.toFixed(2)} × ${p.h.toFixed(2)} m`;
+      document.getElementById('furniture-preview-zone').textContent = p.zone;
+    }
+
+    function updateOpeningPreview() {
+      const type = document.getElementById('sel-opening-kind')?.value || 'door';
+      const rawW = String(document.getElementById('inp-opening-width')?.value || '0.90').replace(',', '.');
+      const w = parseFloat(rawW) || 0.9;
+      document.getElementById('opening-preview-box').innerHTML = renderOpeningThumbnail(type);
+      document.getElementById('opening-preview-title').textContent = OPENING_LABELS[type] || type;
+      document.getElementById('opening-preview-sub').textContent = `Ancho: ${w.toFixed(2)} m`;
+    }
+
+    // Menús abatibles
+    document.querySelectorAll('.collapse-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const bodyId = btn.dataset.collapse;
+        const body = document.getElementById(bodyId);
+        const chev = btn.querySelector('.chev');
+        if (!body) return;
+        const willHide = !body.classList.contains('hidden');
+        body.classList.toggle('hidden', willHide);
+        if (chev) chev.textContent = willHide ? '▸' : '▾';
+      });
+    });
+
+    // Ventanas flotantes desacoplables
+    const floatingHomeSlots = new Map();
+    let zCounter = 45;
+
+    document.querySelectorAll('.float-toggle-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const secId = btn.dataset.floatTarget;
+        const sec = document.getElementById(secId);
+        if (!sec) return;
+
+        if (!floatingHomeSlots.has(secId)) {
+          const placeholder = document.createElement('div');
+          placeholder.dataset.placeholderFor = secId;
+          placeholder.className = 'hidden';
+          sec.parentNode.insertBefore(placeholder, sec);
+          floatingHomeSlots.set(secId, placeholder);
+
+          const rect = sec.getBoundingClientRect();
+          sec.classList.add('floating-panel', 'w-80', 'max-h-[75vh]', 'overflow-y-auto', 'bg-slate-900/98', 'border-sky-500/50');
+          sec.style.left = `${Math.max(16, Math.min(window.innerWidth - 340, rect.left + 24))}px`;
+          sec.style.top = `${Math.max(66, Math.min(window.innerHeight - 280, rect.top))}px`;
+          sec.style.zIndex = String(++zCounter);
+          document.body.appendChild(sec);
+          btn.textContent = '↩';
+          btn.title = 'Acoplar de vuelta al panel lateral';
+          enableDragSection(sec);
+        } else {
+          const placeholder = floatingHomeSlots.get(secId);
+          sec.classList.remove('floating-panel', 'w-80', 'max-h-[75vh]', 'overflow-y-auto', 'bg-slate-900/98', 'border-sky-500/50');
+          sec.style.left = '';
+          sec.style.top = '';
+          sec.style.zIndex = '';
+          placeholder.parentNode.insertBefore(sec, placeholder);
+          placeholder.remove();
+          floatingHomeSlots.delete(secId);
+          btn.textContent = '⧉';
+          btn.title = 'Convertir en ventana flotante';
+        }
+      });
+    });
+
+    function enableDragSection(sec) {
+      const header = sec.firstElementChild;
+      if (!header || header.dataset.dragBound) return;
+      header.dataset.dragBound = '1';
+      header.style.cursor = 'move';
+
+      let dragging = false;
+      let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+      header.addEventListener('pointerdown', (e) => {
+        if (!sec.classList.contains('floating-panel')) return;
+        if (e.target.closest('button')) return;
+        dragging = true;
+        sec.style.zIndex = String(++zCounter);
+        startX = e.clientX;
+        startY = e.clientY;
+        origLeft = parseFloat(sec.style.left) || 0;
+        origTop = parseFloat(sec.style.top) || 0;
+        header.setPointerCapture(e.pointerId);
+      });
+
+      header.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const nx = Math.max(8, Math.min(window.innerWidth - sec.offsetWidth - 8, origLeft + (e.clientX - startX)));
+        const ny = Math.max(58, Math.min(window.innerHeight - 60, origTop + (e.clientY - startY)));
+        sec.style.left = `${nx}px`;
+        sec.style.top = `${ny}px`;
+      });
+
+      header.addEventListener('pointerup', () => {
+        dragging = false;
+      });
+    }
+
+    document.getElementById('btn-toggle-sidebars').addEventListener('click', () => {
+      const left = document.getElementById('left-sidebar');
+      const right = document.getElementById('right-sidebar');
+      const hideLeft = !left.classList.contains('hidden');
+      left.classList.toggle('hidden', hideLeft);
+      right.classList.toggle('hidden', hideLeft);
+      resizeCanvas();
+      fitToScreen();
+    });
+
     const state = {
-      tool: 'select', // 'select' | 'pan' | 'wall' | 'cable'
+      activeSheet: 'cad',
+      tool: 'select',
       snapEnabled: true,
       snapStep: 0.25,
-      zoom: 48, // píxeles por metro
+      zoom: 48,
       panX: 80,
       panY: 80,
       isPanning: false,
       panStart: { x: 0, y: 0 },
       mouseWorld: { x: 0, y: 0 },
       snappedWorld: { x: 0, y: 0 },
-      selected: null, // { type: 'wall'|'opening'|'device'|'furniture'|'label', id: string }
+      selected: null,
       dragInfo: null,
       draftWallStart: null,
       draftCablePoints: [],
+      hiddenHeatmapDeviceIds: new Set(),
       layers: {
         walls: true,
         furniture: true,
         network: true,
-        wifi_range: true,
         dimensions: true,
         labels: true,
         grid: true,
@@ -430,44 +777,39 @@
       future: [],
     };
 
-    // Generar ID único
     const uid = (prefix = 'id') => `${prefix}_${Math.random().toString(36).slice(2, 9)}`;
 
-    // Plano inicial pre-cargado de 20.00 m × 8.00 m exacto
+    function getDeviceRole(dev) {
+      return heatmapTool.inferRole(dev);
+    }
+
+    function getDeviceNetwork(dev) {
+      return heatmapTool.getDefaultNetwork(dev);
+    }
+
     function createInitialPlan() {
       return {
         width: 20.0,
         depth: 8.0,
-        // Muros estructurales e interiores (en metros)
         walls: [
-          // Perímetro exterior (20.00m x 8.00m)
-          { id: 'w_front_left', x1: 0.0, y1: 0.0, x2: 0.6, y2: 0.0, thickness: 0.18, exterior: true },
-          { id: 'w_front_mid', x1: 5.4, y1: 0.0, x2: 20.0, y2: 0.0, thickness: 0.18, exterior: true },
-          { id: 'w_back', x1: 0.0, y1: 8.0, x2: 20.0, y2: 8.0, thickness: 0.18, exterior: true },
-          { id: 'w_left', x1: 0.0, y1: 0.0, x2: 0.0, y2: 8.0, thickness: 0.18, exterior: true },
-          { id: 'w_right', x1: 20.0, y1: 0.0, x2: 20.0, y2: 8.0, thickness: 0.18, exterior: true },
-
-          // Zona Izquierda (0 a 6m): Cochera 2 autos (Y: 0..5.2) y Cuarto de servicio / lavado (Y: 5.2..8.0)
-          { id: 'w_garage_div', x1: 6.0, y1: 0.0, x2: 6.0, y2: 8.0, thickness: 0.15, exterior: false },
-          { id: 'w_service_div', x1: 0.0, y1: 5.2, x2: 6.0, y2: 5.2, thickness: 0.15, exterior: false },
-
-          // Zona Centro-Izquierda (6m a 11.2m): Entrada principal en Y=0 (X: 6.4..7.6), Sala al frente y Cocina atrás
-          { id: 'w_vestibule', x1: 7.8, y1: 0.0, x2: 7.8, y2: 1.4, thickness: 0.12, exterior: false },
-          { id: 'w_kitchen_island', x1: 9.2, y1: 4.8, x2: 11.2, y2: 4.8, thickness: 0.15, exterior: false },
-
-          // Zona Centro-Derecha (11.2m a 15.2m): Pasillo (Y: 3.2..4.4), Baños atrás (Y: 4.4..8.0), Cuarto ventanal frente (Y: 0..3.2)
-          { id: 'w_center_v1', x1: 11.2, y1: 0.0, x2: 11.2, y2: 3.2, thickness: 0.15, exterior: false },
-          { id: 'w_center_v2', x1: 11.2, y1: 4.4, x2: 11.2, y2: 8.0, thickness: 0.15, exterior: false },
-          { id: 'w_bath_div', x1: 13.2, y1: 4.4, x2: 13.2, y2: 8.0, thickness: 0.15, exterior: false },
-          { id: 'w_hall_top', x1: 11.2, y1: 4.4, x2: 15.2, y2: 4.4, thickness: 0.15, exterior: false },
-          { id: 'w_hall_bot', x1: 11.2, y1: 3.2, x2: 15.2, y2: 3.2, thickness: 0.15, exterior: false },
-
-          // Zona Derecha / Esquinas (15.2m a 20m): Recámara principal atrás (Y: 4.2..8.0) y Recámara secundaria frente (Y: 0..4.2)
-          { id: 'w_right_v_bot', x1: 15.2, y1: 0.0, x2: 15.2, y2: 3.2, thickness: 0.15, exterior: false },
-          { id: 'w_right_v_top', x1: 15.2, y1: 4.4, x2: 15.2, y2: 8.0, thickness: 0.15, exterior: false },
-          { id: 'w_bed_div', x1: 15.2, y1: 4.2, x2: 20.0, y2: 4.2, thickness: 0.15, exterior: false },
+          { id: 'w_front_left', x1: 0.0, y1: 0.0, x2: 0.6, y2: 0.0, thickness: 0.18, exterior: true, material: 'concrete' },
+          { id: 'w_front_mid', x1: 5.4, y1: 0.0, x2: 20.0, y2: 0.0, thickness: 0.18, exterior: true, material: 'concrete' },
+          { id: 'w_back', x1: 0.0, y1: 8.0, x2: 20.0, y2: 8.0, thickness: 0.18, exterior: true, material: 'concrete' },
+          { id: 'w_left', x1: 0.0, y1: 0.0, x2: 0.0, y2: 8.0, thickness: 0.18, exterior: true, material: 'concrete' },
+          { id: 'w_right', x1: 20.0, y1: 0.0, x2: 20.0, y2: 8.0, thickness: 0.18, exterior: true, material: 'concrete' },
+          { id: 'w_garage_div', x1: 6.0, y1: 0.0, x2: 6.0, y2: 8.0, thickness: 0.15, exterior: false, material: 'brick' },
+          { id: 'w_service_div', x1: 0.0, y1: 5.2, x2: 6.0, y2: 5.2, thickness: 0.15, exterior: false, material: 'brick' },
+          { id: 'w_vestibule', x1: 7.8, y1: 0.0, x2: 7.8, y2: 1.4, thickness: 0.12, exterior: false, material: 'drywall' },
+          { id: 'w_kitchen_island', x1: 9.2, y1: 4.8, x2: 11.2, y2: 4.8, thickness: 0.15, exterior: false, material: 'brick' },
+          { id: 'w_center_v1', x1: 11.2, y1: 0.0, x2: 11.2, y2: 3.2, thickness: 0.15, exterior: false, material: 'brick' },
+          { id: 'w_center_v2', x1: 11.2, y1: 4.4, x2: 11.2, y2: 8.0, thickness: 0.15, exterior: false, material: 'brick' },
+          { id: 'w_bath_div', x1: 13.2, y1: 4.4, x2: 13.2, y2: 8.0, thickness: 0.15, exterior: false, material: 'brick' },
+          { id: 'w_hall_top', x1: 11.2, y1: 4.4, x2: 15.2, y2: 4.4, thickness: 0.15, exterior: false, material: 'brick' },
+          { id: 'w_hall_bot', x1: 11.2, y1: 3.2, x2: 15.2, y2: 3.2, thickness: 0.15, exterior: false, material: 'brick' },
+          { id: 'w_right_v_bot', x1: 15.2, y1: 0.0, x2: 15.2, y2: 3.2, thickness: 0.15, exterior: false, material: 'brick' },
+          { id: 'w_right_v_top', x1: 15.2, y1: 4.4, x2: 15.2, y2: 8.0, thickness: 0.15, exterior: false, material: 'brick' },
+          { id: 'w_bed_div', x1: 15.2, y1: 4.2, x2: 20.0, y2: 4.2, thickness: 0.15, exterior: false, material: 'brick' },
         ],
-        // Puertas, ventanas y portón
         openings: [
           { id: 'op_garage', type: 'garage_door', x: 3.0, y: 0.0, width: 4.8, angle: 0, label: 'Portón Cochera' },
           { id: 'op_main_door', type: 'door', x: 6.9, y: 0.0, width: 1.0, angle: 0, label: 'Entrada Principal' },
@@ -478,15 +820,12 @@
           { id: 'op_door_guest', type: 'door', x: 12.2, y: 3.2, width: 0.85, angle: 180 },
           { id: 'op_door_master', type: 'door', x: 15.2, y: 4.0, width: 0.9, angle: 90 },
           { id: 'op_door_sec', type: 'door', x: 15.2, y: 3.4, width: 0.9, angle: 90 },
-
-          // Ventanas
           { id: 'op_win_sala', type: 'window', x: 9.5, y: 0.0, width: 2.0, angle: 0 },
-          { id: 'op_win_ventanal', type: 'window', x: 13.2, y: 0.0, width: 2.6, angle: 0 },
+          { id: 'op_win_ventanal', type: 'bay_window', x: 13.2, y: 0.0, width: 2.6, angle: 0 },
           { id: 'op_win_sec', type: 'window', x: 17.6, y: 0.0, width: 2.0, angle: 0 },
           { id: 'op_win_kitchen', type: 'window', x: 9.2, y: 8.0, width: 1.8, angle: 0 },
           { id: 'op_win_master', type: 'window', x: 17.6, y: 8.0, width: 2.0, angle: 0 },
         ],
-        // Mobiliario pre-colocado
         furniture: [
           { id: 'f_car1', type: 'car', x: 1.8, y: 2.6, w: 1.85, h: 4.2, angle: 0, label: 'Auto 1' },
           { id: 'f_car2', type: 'car', x: 4.2, y: 2.6, w: 1.85, h: 4.2, angle: 0, label: 'Auto 2' },
@@ -498,37 +837,11 @@
           { id: 'f_bed_master', type: 'bed_king', x: 18.4, y: 6.1, w: 2.0, h: 2.1, angle: 90, label: 'Cama King' },
           { id: 'f_bed_sec', type: 'bed_king', x: 18.4, y: 2.2, w: 1.8, h: 2.0, angle: 90, label: 'Cama' },
         ],
-        // Dispositivos de red y Smart Home pre-colocados
         devices: [
-          {
-            id: 'dev_modem',
-            type: 'modem',
-            name: 'Módem Infinitum',
-            sublabel: 'Fibra Óptica (Esquina)',
-            x: 16.3,
-            y: 0.6,
-            wifiRadius: 5.5,
-          },
-          {
-            id: 'dev_deco_main',
-            type: 'deco',
-            name: 'Deco Principal',
-            sublabel: 'TP-Link Mesh (Pasillo)',
-            x: 14.6,
-            y: 3.8,
-            wifiRadius: 7.5,
-          },
-          {
-            id: 'dev_deco_sat',
-            type: 'deco',
-            name: 'Deco Satélite',
-            sublabel: 'TP-Link Mesh (Sala)',
-            x: 9.6,
-            y: 3.5,
-            wifiRadius: 7.5,
-          },
+          { id: 'dev_modem', type: 'modem', name: 'Módem Infinitum', wifiNetwork: 'Red Infinitum', x: 16.3, y: 0.6, wifiRadius: 5.5, specsSnapshot: null },
+          { id: 'dev_deco_main', type: 'deco', name: 'Deco Principal', wifiNetwork: 'Red Mesh Deco', x: 14.6, y: 3.8, wifiRadius: 7.5, specsSnapshot: null },
+          { id: 'dev_deco_sat', type: 'deco', name: 'Deco Satélite', wifiNetwork: 'Red Mesh Deco', x: 9.6, y: 3.5, wifiRadius: 7.5, specsSnapshot: null },
         ],
-        // Ruta de cable Ethernet Cat5e (Módem Infinitum -> Deco Principal -> Deco Satélite)
         cablePath: [
           { x: 16.3, y: 0.6 },
           { x: 15.6, y: 0.6 },
@@ -537,7 +850,6 @@
           { x: 9.6, y: 3.8 },
           { x: 9.6, y: 3.5 },
         ],
-        // Etiquetas de áreas
         labels: [
           { id: 'lbl_garage', text: 'COCHERA 2 AUTOS', sub: '6.00 × 5.20 m', x: 3.0, y: 4.85 },
           { id: 'lbl_service', text: 'CUARTO DE SERVICIO', sub: 'Lavado / Patio', x: 3.0, y: 6.6 },
@@ -554,7 +866,101 @@
       };
     }
 
-    // Guardar historial para Deshacer/Rehacer
+    function renderHeatmapFilterControls() {
+      const netBox = document.getElementById('heatmap-network-filters');
+      const devBox = document.getElementById('heatmap-device-filters');
+      if (!netBox || !devBox || !state.plan) return;
+
+      const wifiDevs = (state.plan.devices || []).filter((d) => {
+        const r = getDeviceRole(d);
+        return r === 'modem' || r === 'deco';
+      });
+
+      const networks = [...new Set(wifiDevs.map((d) => getDeviceNetwork(d)))];
+
+      netBox.innerHTML = networks
+        .map((netName) => {
+          const members = wifiDevs.filter((d) => getDeviceNetwork(d) === netName);
+          const allEnabled = members.every((d) => !state.hiddenHeatmapDeviceIds.has(d.id));
+          return `
+            <label class="flex items-center gap-1.5 px-2 py-0.5 rounded-lg border ${
+              allEnabled ? 'bg-cyan-500/20 border-cyan-500/50 text-cyan-200' : 'bg-slate-800 border-slate-700 text-slate-400'
+            } cursor-pointer">
+              <input type="checkbox" data-net-filter="${netName.replace(/"/g, '&quot;')}" ${allEnabled ? 'checked' : ''} class="accent-cyan-400" />
+              <span class="font-semibold">${netName}</span>
+            </label>
+          `;
+        })
+        .join('');
+
+      devBox.innerHTML = wifiDevs
+        .map((d) => {
+          const checked = !state.hiddenHeatmapDeviceIds.has(d.id);
+          return `
+            <label class="flex items-center gap-1 px-2 py-0.5 rounded-lg border ${
+              checked ? 'bg-slate-800 border-slate-600 text-slate-200' : 'bg-slate-900 border-slate-800 text-slate-500'
+            } cursor-pointer">
+              <input type="checkbox" data-dev-filter="${d.id}" ${checked ? 'checked' : ''} class="accent-sky-400" />
+              <span>${d.name}</span>
+            </label>
+          `;
+        })
+        .join('');
+
+      netBox.querySelectorAll('input[data-net-filter]').forEach((chk) => {
+        chk.addEventListener('change', (e) => {
+          const netName = e.target.dataset.netFilter;
+          const enable = e.target.checked;
+          wifiDevs.forEach((d) => {
+            if (getDeviceNetwork(d) === netName) {
+              if (enable) state.hiddenHeatmapDeviceIds.delete(d.id);
+              else state.hiddenHeatmapDeviceIds.add(d.id);
+            }
+          });
+          renderHeatmapFilterControls();
+          render();
+        });
+      });
+
+      devBox.querySelectorAll('input[data-dev-filter]').forEach((chk) => {
+        chk.addEventListener('change', (e) => {
+          const id = e.target.dataset.devFilter;
+          if (e.target.checked) state.hiddenHeatmapDeviceIds.delete(id);
+          else state.hiddenHeatmapDeviceIds.add(id);
+          renderHeatmapFilterControls();
+          render();
+        });
+      });
+    }
+
+    function setActiveSheet(sheetName) {
+      state.activeSheet = sheetName;
+      const btnCad = document.getElementById('sheet-cad');
+      const btnHeat = document.getElementById('sheet-heatmap');
+      const heatBar = document.getElementById('heatmap-toolbar');
+
+      if (sheetName === 'heatmap') {
+        btnHeat.className = 'px-2.5 py-1 rounded-lg bg-cyan-600 text-white font-semibold transition';
+        btnCad.className = 'px-2.5 py-1 rounded-lg text-slate-300 hover:text-white font-semibold transition';
+        heatBar.classList.remove('hidden');
+        renderHeatmapFilterControls();
+        showToast('Hoja Mapa de Calor Wi-Fi');
+      } else {
+        btnCad.className = 'px-2.5 py-1 rounded-lg bg-sky-600 text-white font-semibold transition';
+        btnHeat.className = 'px-2.5 py-1 rounded-lg text-slate-300 hover:text-cyan-300 font-semibold transition';
+        heatBar.classList.add('hidden');
+        showToast('Hoja Plano CAD');
+      }
+      render();
+    }
+
+    document.getElementById('sheet-cad').addEventListener('click', () => setActiveSheet('cad'));
+    document.getElementById('sheet-heatmap').addEventListener('click', () => setActiveSheet('heatmap'));
+    document.getElementById('sel-wifi-band').addEventListener('change', (e) => {
+      heatmapTool.band = e.target.value;
+      render();
+    });
+
     function pushHistory() {
       state.history.push(JSON.stringify(state.plan));
       if (state.history.length > 40) state.history.shift();
@@ -591,7 +997,6 @@
       document.getElementById('btn-redo').disabled = state.future.length === 0;
     }
 
-    // Conversión de coordenadas Mundo (metros, Y hacia arriba) <-> Pantalla (píxeles, Y hacia abajo)
     function worldToScreen(wx, wy) {
       const h = canvas.height / (window.devicePixelRatio || 1);
       return {
@@ -614,7 +1019,6 @@
       return Math.round(v / step) * step;
     }
 
-    // Ajustar tamaño del canvas responsivamente
     function resizeCanvas() {
       const rect = wrapper.getBoundingClientRect();
       const dpr = window.devicePixelRatio || 1;
@@ -624,7 +1028,6 @@
       render();
     }
 
-    // Centrar el plano de 20x8m en la vista
     function fitToScreen() {
       const rect = wrapper.getBoundingClientRect();
       const marginX = 90;
@@ -638,7 +1041,6 @@
       render();
     }
 
-    // Calcular distancia punto a segmento
     function distToSegment(px, py, x1, y1, x2, y2) {
       const dx = x2 - x1;
       const dy = y2 - y1;
@@ -649,62 +1051,49 @@
       return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
     }
 
-    // Renderizado principal del Canvas CAD
     function render() {
+      if (!state.plan) return;
       const w = canvas.width / (window.devicePixelRatio || 1);
       const h = canvas.height / (window.devicePixelRatio || 1);
 
-      // Fondo oscuro técnico
+      if (state.activeSheet === 'heatmap') {
+        const enabledIds = new Set(
+          (state.plan.devices || [])
+            .filter((d) => !state.hiddenHeatmapDeviceIds.has(d.id))
+            .map((d) => d.id)
+        );
+        const result = heatmapTool.renderSheet(ctx, w, h, state.plan, worldToScreen, state.zoom, enabledIds);
+        document.getElementById('heatmap-stats').innerHTML = `
+          <span class="text-emerald-400">Buena: ${result.stats.goodPct}%</span>
+          <span class="text-amber-300">Media: ${result.stats.fairPct}%</span>
+          <span class="text-rose-400">Zona muerta: ${result.stats.deadPct}%</span>
+        `;
+        return;
+      }
+
       ctx.fillStyle = '#090d16';
       ctx.fillRect(0, 0, w, h);
 
-      // 1. Cuadrícula métrica
-      if (state.layers.grid) {
-        drawGrid(w, h);
-      }
+      if (state.layers.grid) drawGrid(w, h);
 
-      // Sombra y piso interior de la casa (20x8m)
       const p0 = worldToScreen(0, state.plan.depth);
       const p1 = worldToScreen(state.plan.width, 0);
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(p0.x, p0.y, p1.x - p0.x, p1.y - p0.y);
 
-      // 2. Cobertura Wi-Fi estimada
-      if (state.layers.wifi_range && state.layers.network) {
-        drawWifiCoverage();
-      }
-
-      // 3. Mobiliario
-      if (state.layers.furniture) {
-        drawFurniture();
-      }
-
-      // 4. Muros y Vanos (Puertas / Ventanas)
+      if (state.layers.furniture) drawFurniture();
       if (state.layers.walls) {
         drawWalls();
         drawOpenings();
       }
-
-      // 5. Etiquetas de cuartos
-      if (state.layers.labels) {
-        drawLabels();
-      }
-
-      // 6. Red Wi-Fi y Cableado Ethernet
+      if (state.layers.labels) drawLabels();
       if (state.layers.network) {
         drawCablePath();
         drawDevices();
       }
-
-      // 7. Cotas y dimensiones dinámicas
-      if (state.layers.dimensions) {
-        drawDimensions();
-      }
-
-      // 8. Borradores activos (Muro en construcción o cable)
+      if (state.layers.dimensions) drawDimensions();
       drawDrafts();
 
-      // 9. Cursor magnético (Snap indicator)
       if (state.tool === 'wall' || state.tool === 'cable') {
         const sp = worldToScreen(state.snappedWorld.x, state.snappedWorld.y);
         ctx.strokeStyle = '#38bdf8';
@@ -723,7 +1112,6 @@
       const minY = Math.floor(botRight.y);
       const maxY = Math.ceil(topLeft.y);
 
-      // Sub-cuadrícula cada 0.50m
       ctx.strokeStyle = 'rgba(30, 41, 59, 0.45)';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -739,7 +1127,6 @@
       }
       ctx.stroke();
 
-      // Cuadrícula principal cada 1.00m
       ctx.strokeStyle = 'rgba(51, 65, 85, 0.55)';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -761,26 +1148,21 @@
         const a = worldToScreen(wall.x1, wall.y1);
         const b = worldToScreen(wall.x2, wall.y2);
         const isSel = state.selected?.type === 'wall' && state.selected.id === wall.id;
+        const matKey = wall.material || (wall.exterior ? 'concrete' : 'brick');
+        const mat = WALL_MATERIALS[matKey] || WALL_MATERIALS.brick;
         const pxThick = Math.max(4, wall.thickness * state.zoom);
 
         ctx.save();
         ctx.lineCap = 'square';
-        ctx.strokeStyle = isSel ? '#38bdf8' : wall.exterior ? '#e2e8f0' : '#94a3b8';
+        ctx.strokeStyle = isSel ? '#38bdf8' : mat.color;
         ctx.lineWidth = pxThick;
+        if (matKey === 'drywall') ctx.setLineDash([8, 3]);
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
         ctx.stroke();
+        ctx.setLineDash([]);
 
-        // Línea central técnica
-        ctx.strokeStyle = isSel ? '#0284c7' : '#1e293b';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-
-        // Nodos extremos si está seleccionado
         if (isSel) {
           [a, b].forEach((pt) => {
             ctx.fillStyle = '#38bdf8';
@@ -804,10 +1186,8 @@
         ctx.rotate((-op.angle * Math.PI) / 180);
 
         if (op.type === 'door') {
-          // Hueco en muro
           ctx.fillStyle = '#0f172a';
           ctx.fillRect(-pxW / 2, -5, pxW, 10);
-          // Hoja de puerta y arco de abatimiento
           ctx.strokeStyle = isSel ? '#38bdf8' : '#fbbf24';
           ctx.lineWidth = 2;
           ctx.beginPath();
@@ -821,11 +1201,30 @@
           ctx.arc(-pxW / 2, 0, pxW, -Math.PI / 2, 0);
           ctx.stroke();
           ctx.setLineDash([]);
-        } else if (op.type === 'window') {
+        } else if (op.type === 'double_door') {
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(-pxW / 2, -5, pxW, 10);
+          const half = pxW / 2;
+          ctx.strokeStyle = isSel ? '#38bdf8' : '#fbbf24';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-half, 0);
+          ctx.lineTo(-half, -half);
+          ctx.moveTo(half, 0);
+          ctx.lineTo(half, -half);
+          ctx.stroke();
+        } else if (op.type === 'sliding_door') {
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(-pxW / 2, -5, pxW, 10);
+          ctx.strokeStyle = isSel ? '#38bdf8' : '#f59e0b';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(-pxW / 2, -3, pxW * 0.55, 4);
+          ctx.strokeRect(-pxW * 0.05, 0, pxW * 0.55, 4);
+        } else if (op.type === 'window' || op.type === 'bay_window' || op.type === 'sliding_window') {
           ctx.fillStyle = '#0f172a';
           ctx.fillRect(-pxW / 2, -4, pxW, 8);
-          ctx.strokeStyle = isSel ? '#38bdf8' : '#34d399';
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = isSel ? '#38bdf8' : op.type === 'bay_window' ? '#22d3ee' : '#34d399';
+          ctx.lineWidth = op.type === 'bay_window' ? 2.5 : 2;
           ctx.strokeRect(-pxW / 2, -3, pxW, 6);
           ctx.beginPath();
           ctx.moveTo(-pxW / 2, 0);
@@ -856,57 +1255,39 @@
         ctx.translate(pos.x, pos.y);
         ctx.rotate((-item.angle * Math.PI) / 180);
 
-        ctx.fillStyle = isSel ? 'rgba(56, 189, 248, 0.16)' : 'rgba(30, 41, 59, 0.65)';
-        ctx.strokeStyle = isSel ? '#38bdf8' : '#475569';
-        ctx.lineWidth = isSel ? 2 : 1.2;
+        ctx.fillStyle = isSel ? 'rgba(56, 189, 248, 0.22)' : 'rgba(30, 41, 59, 0.78)';
+        ctx.strokeStyle = isSel ? '#38bdf8' : '#64748b';
+        ctx.lineWidth = isSel ? 2 : 1.3;
 
         ctx.beginPath();
         ctx.roundRect(-pw / 2, -ph / 2, pw, ph, 4);
         ctx.fill();
         ctx.stroke();
 
-        // Detalles internos según tipo de mueble
-        if (item.type === 'bed_king' || item.type === 'bed_single') {
-          // Almohadas
-          ctx.strokeStyle = isSel ? '#38bdf8' : '#64748b';
+        if (item.type === 'bed_king' || item.type === 'bed_queen' || item.type === 'bed_single') {
+          ctx.strokeStyle = isSel ? '#38bdf8' : '#94a3b8';
           const pillowW = pw * 0.36;
           const pillowH = ph * 0.16;
           ctx.strokeRect(-pw * 0.42, -ph * 0.42, pillowW, pillowH);
-          if (item.type === 'bed_king') {
+          if (item.type !== 'bed_single') {
             ctx.strokeRect(pw * 0.06, -ph * 0.42, pillowW, pillowH);
           }
-          // Línea de cobija
           ctx.beginPath();
           ctx.moveTo(-pw / 2, -ph * 0.18);
           ctx.lineTo(pw / 2, -ph * 0.18);
           ctx.stroke();
-        } else if (item.type === 'car') {
-          // Parabrisas estilizado
-          ctx.strokeStyle = isSel ? '#38bdf8' : '#64748b';
+        } else if (item.type === 'car' || item.type === 'suv') {
+          ctx.strokeStyle = isSel ? '#38bdf8' : '#94a3b8';
           ctx.strokeRect(-pw * 0.36, -ph * 0.25, pw * 0.72, ph * 0.5);
+        } else if (pw > 20 && ph > 12 && item.label) {
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '500 9px "Inter", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(item.label, 0, 0);
         }
 
         ctx.restore();
-      });
-    }
-
-    function drawWifiCoverage() {
-      state.plan.devices.forEach((dev) => {
-        if (!dev.wifiRadius || dev.wifiRadius <= 0) return;
-        const p = worldToScreen(dev.x, dev.y);
-        const r = dev.wifiRadius * state.zoom;
-        const grad = ctx.createRadialGradient(p.x, p.y, 4, p.x, p.y, r);
-        if (dev.type === 'modem') {
-          grad.addColorStop(0, 'rgba(34, 211, 238, 0.16)');
-          grad.addColorStop(1, 'rgba(34, 211, 238, 0.0)');
-        } else {
-          grad.addColorStop(0, 'rgba(56, 189, 248, 0.15)');
-          grad.addColorStop(1, 'rgba(56, 189, 248, 0.0)');
-        }
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-        ctx.fill();
       });
     }
 
@@ -927,7 +1308,6 @@
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Etiquetas de distancia por tramo
       ctx.font = '600 10px "JetBrains Mono", monospace';
       for (let i = 0; i < pts.length - 1; i++) {
         const d = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
@@ -951,9 +1331,9 @@
       state.plan.devices.forEach((dev) => {
         const p = worldToScreen(dev.x, dev.y);
         const isSel = state.selected?.type === 'device' && state.selected.id === dev.id;
+        const role = getDeviceRole(dev);
 
         ctx.save();
-        // Halo de selección
         if (isSel) {
           ctx.strokeStyle = '#38bdf8';
           ctx.lineWidth = 2;
@@ -962,7 +1342,6 @@
           ctx.stroke();
         }
 
-        // Color según dispositivo
         const colorMap = {
           modem: '#06b6d4',
           deco: '#0284c7',
@@ -970,7 +1349,7 @@
           echo_dot: '#8b5cf6',
           smart_switch: '#f59e0b',
         };
-        const bg = colorMap[dev.type] || '#0284c7';
+        const bg = colorMap[role] || '#0284c7';
 
         ctx.fillStyle = bg;
         ctx.strokeStyle = '#f8fafc';
@@ -980,15 +1359,13 @@
         ctx.fill();
         ctx.stroke();
 
-        // Icono interno simplificado
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 9px "JetBrains Mono", monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        const code = dev.type === 'modem' ? 'M' : dev.type === 'deco' ? 'D' : dev.type === 'echo_hub' ? 'H' : dev.type === 'echo_dot' ? 'E' : 'S';
+        const code = role === 'modem' ? 'M' : role === 'deco' ? 'D' : role === 'echo_hub' ? 'H' : role === 'echo_dot' ? 'E' : 'S';
         ctx.fillText(code, p.x, p.y);
 
-        // Etiqueta flotante del equipo
         ctx.font = '600 11px "Inter", sans-serif';
         const tw = ctx.measureText(dev.name).width + 10;
         ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
@@ -1041,7 +1418,6 @@
       ctx.lineWidth = 1.2;
       ctx.font = '600 11px "JetBrains Mono", monospace';
 
-      // Cota inferior: 20.00 m (Frente)
       const fLeft = worldToScreen(0, -0.65);
       const fRight = worldToScreen(state.plan.width, -0.65);
       ctx.beginPath();
@@ -1054,9 +1430,8 @@
       ctx.stroke();
 
       ctx.textAlign = 'center';
-      ctx.fillText(`FRENTE: ${state.plan.width.toFixed(2)} m (ENTRADA PRINCIPAL)`, (fLeft.x + fRight.x) / 2, fLeft.y + 15);
+      ctx.fillText(`FRENTE: ${state.plan.width.toFixed(2)} m`, (fLeft.x + fRight.x) / 2, fLeft.y + 15);
 
-      // Cota derecha: 8.00 m (Fondo)
       const rBot = worldToScreen(state.plan.width + 0.65, 0);
       const rTop = worldToScreen(state.plan.width + 0.65, state.plan.depth);
       ctx.beginPath();
@@ -1074,29 +1449,10 @@
       ctx.fillText(`FONDO: ${state.plan.depth.toFixed(2)} m`, 0, 0);
       ctx.restore();
 
-      // Cotas parciales superiores por zona (0-6m, 6-11.2m, 11.2-15.2m, 15.2-20m)
-      const zones = [0, 6.0, 11.2, 15.2, 20.0];
-      ctx.strokeStyle = 'rgba(244, 63, 94, 0.55)';
-      ctx.font = '500 10px "JetBrains Mono", monospace';
-      for (let i = 0; i < zones.length - 1; i++) {
-        const z1 = worldToScreen(zones[i], state.plan.depth + 0.45);
-        const z2 = worldToScreen(zones[i + 1], state.plan.depth + 0.45);
-        ctx.beginPath();
-        ctx.moveTo(z1.x, z1.y);
-        ctx.lineTo(z2.x, z2.y);
-        ctx.moveTo(z1.x, z1.y - 4);
-        ctx.lineTo(z1.x, z1.y + 4);
-        ctx.moveTo(z2.x, z2.y - 4);
-        ctx.lineTo(z2.x, z2.y + 4);
-        ctx.stroke();
-        ctx.fillText(`${(zones[i + 1] - zones[i]).toFixed(2)}m`, (z1.x + z2.x) / 2, z1.y - 8);
-      }
-
       ctx.restore();
     }
 
     function drawDrafts() {
-      // Muro en dibujo
       if (state.tool === 'wall' && state.draftWallStart) {
         const a = worldToScreen(state.draftWallStart.x, state.draftWallStart.y);
         const b = worldToScreen(state.snappedWorld.x, state.snappedWorld.y);
@@ -1112,7 +1468,6 @@
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Etiqueta de longitud en tiempo real
         const mx = (a.x + b.x) / 2;
         const my = (a.y + b.y) / 2 - 14;
         ctx.fillStyle = '#0284c7';
@@ -1127,7 +1482,6 @@
         ctx.restore();
       }
 
-      // Cable en trazado
       if (state.tool === 'cable' && state.draftCablePoints.length > 0) {
         const pts = [...state.draftCablePoints, state.snappedWorld];
         ctx.save();
@@ -1145,14 +1499,13 @@
       }
     }
 
-    // Cálculo automático de metros lineales de cable Ethernet
     function updateCableStats() {
-      const pts = state.plan.cablePath || [];
+      const pts = state.plan?.cablePath || [];
       let dist2D = 0;
       for (let i = 0; i < pts.length - 1; i++) {
         dist2D += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
       }
-      const vertDrop = pts.length > 1 ? 7.5 : 0; // Subidas/bajadas por muro/plafón
+      const vertDrop = pts.length > 1 ? 7.5 : 0;
       const totalWithMargin = (dist2D + vertDrop) * 1.1;
 
       document.getElementById('lbl-cable-2d').textContent = `${dist2D.toFixed(2)} m`;
@@ -1160,11 +1513,9 @@
       document.getElementById('lbl-cable-total').textContent = `${totalWithMargin.toFixed(2)} m`;
     }
 
-    // Detección de clic sobre elementos (Hit-testing)
     function hitTest(wx, wy) {
       const tol = 0.35;
 
-      // 1. Dispositivos de red (prioridad alta)
       for (let i = state.plan.devices.length - 1; i >= 0; i--) {
         const d = state.plan.devices[i];
         if (Math.hypot(wx - d.x, wy - d.y) <= 0.42) {
@@ -1172,7 +1523,6 @@
         }
       }
 
-      // 2. Puertas y ventanas
       for (let i = state.plan.openings.length - 1; i >= 0; i--) {
         const op = state.plan.openings[i];
         if (Math.hypot(wx - op.x, wy - op.y) <= Math.max(0.5, op.width / 2)) {
@@ -1180,7 +1530,6 @@
         }
       }
 
-      // 3. Etiquetas
       for (let i = state.plan.labels.length - 1; i >= 0; i--) {
         const lbl = state.plan.labels[i];
         if (Math.abs(wx - lbl.x) <= 1.1 && Math.abs(wy - lbl.y) <= 0.35) {
@@ -1188,15 +1537,13 @@
         }
       }
 
-      // 4. Mobiliario
       for (let i = state.plan.furniture.length - 1; i >= 0; i--) {
         const f = state.plan.furniture[i];
-        if (Math.abs(wx - f.x) <= f.w / 2 + 0.1 && Math.abs(wy - f.y) <= f.h / 2 + 0.1) {
+        if (Math.abs(wx - f.x) <= f.w / 2 + 0.12 && Math.abs(wy - f.y) <= f.h / 2 + 0.12) {
           return { type: 'furniture', id: f.id, item: f };
         }
       }
 
-      // 5. Muros
       for (let i = state.plan.walls.length - 1; i >= 0; i--) {
         const w = state.plan.walls[i];
         if (distToSegment(wx, wy, w.x1, w.y1, w.x2, w.y2) <= tol) {
@@ -1207,14 +1554,13 @@
       return null;
     }
 
-    // Panel derecho de propiedades dinámicas
     function updatePropertiesPanel() {
       const panel = document.getElementById('properties-panel');
       if (!state.selected) {
         panel.innerHTML = `
           <div class="bg-slate-800/40 border border-slate-800 rounded-xl p-3 text-center space-y-1.5">
             <p class="text-slate-300 font-medium">Ningún elemento seleccionado</p>
-            <p class="text-[11px] text-slate-500">Haz clic sobre cualquier muro, puerta, mueble o nodo Wi-Fi para ver y editar sus medidas exactas.</p>
+            <p class="text-[11px] text-slate-500">Haz clic sobre cualquier muro, puerta, ventana, mueble o dispositivo para editar su red, material, medidas y ficha técnica.</p>
           </div>`;
         return;
       }
@@ -1223,13 +1569,49 @@
       if (type === 'device') {
         const d = state.plan.devices.find((x) => x.id === id);
         if (!d) return;
+        const role = getDeviceRole(d);
+        const netName = getDeviceNetwork(d);
+        const sp = d.specsSnapshot;
+        const linkHtml = d.sourceUrl
+          ? `<a href="${d.sourceUrl}" target="_blank" rel="noopener" class="text-[10px] text-sky-400 hover:underline">Ver fuente ↗</a>`
+          : '';
+        const specsHtml = sp
+          ? `<div class="bg-slate-900/90 border border-slate-700/80 rounded-lg p-2 space-y-1 text-[10px] font-mono text-slate-300">
+               <div class="flex items-center justify-between">
+                 <span class="text-cyan-300 font-semibold">${sp.wifi_standard || 'Hardware'}</span>
+                 ${linkHtml}
+               </div>
+               <div>Bandas: ${(sp.bands || []).join(', ') || 'N/D'}</div>
+               <div>Antenas: ${sp.antennas || 'N/D'}</div>
+               <div>Protocolos: ${(sp.protocols || []).join(', ') || 'N/D'}</div>
+               <div>Puertos: ${(sp.ethernet_ports || []).join(', ') || 'N/D'}</div>
+               ${sp.power_consumption ? `<div>Consumo: ${sp.power_consumption}</div>` : ''}
+               ${sp.summary ? `<div class="font-sans text-slate-400 pt-1 border-t border-slate-800">${sp.summary}</div>` : ''}
+             </div>`
+          : `<div class="text-[10px] text-slate-500">Usa el buscador de equipos para cargar su ficha técnica.</div>`;
+
         panel.innerHTML = `
           <div class="space-y-2.5 bg-slate-800/60 border border-slate-700/70 rounded-xl p-3">
-            <div class="font-semibold text-cyan-400">Dispositivo Smart / Red</div>
+            <div class="font-semibold text-cyan-400">Ficha Técnica de Equipo</div>
             <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Nombre</label>
+              <label class="block text-[11px] text-slate-400 mb-1">Nombre / Modelo</label>
               <input id="prop-name" type="text" value="${d.name}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white" />
             </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Rol en la Red (para cable Auto)</label>
+              <select id="prop-role" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white">
+                <option value="modem" ${role === 'modem' ? 'selected' : ''}>Módem Principal / ONT (Origen)</option>
+                <option value="deco" ${role === 'deco' ? 'selected' : ''}>Nodo Mesh / Deco / AP (Destino)</option>
+                <option value="echo_hub" ${role === 'echo_hub' ? 'selected' : ''}>Hub Domótico (Echo Hub)</option>
+                <option value="echo_dot" ${role === 'echo_dot' ? 'selected' : ''}>Asistente / Bocina (Echo)</option>
+                <option value="smart_switch" ${role === 'smart_switch' ? 'selected' : ''}>Sensor / Control IR</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Red Wi-Fi / Grupo (Mapa de Calor)</label>
+              <input id="prop-net" type="text" value="${netName}" placeholder="Ej. Red Mesh Deco o Red Infinitum" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white" />
+            </div>
+            ${specsHtml}
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="block text-[11px] text-slate-400 mb-1">Pos X (m)</label>
@@ -1240,27 +1622,48 @@
                 <input id="prop-y" type="number" step="0.05" value="${d.y.toFixed(2)}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 font-mono text-white" />
               </div>
             </div>
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Radio Cobertura Wi-Fi (m)</label>
-              <input id="prop-wifi" type="number" step="0.5" min="0" max="20" value="${d.wifiRadius || 0}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 font-mono text-white" />
-            </div>
             <button id="prop-delete" class="w-full py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 font-medium mt-2">Eliminar Equipo</button>
           </div>`;
 
-        document.getElementById('prop-name').oninput = (e) => { d.name = e.target.value; render(); };
+        document.getElementById('prop-name').oninput = (e) => {
+          d.name = e.target.value;
+          if (state.activeSheet === 'heatmap') renderHeatmapFilterControls();
+          render();
+        };
+        document.getElementById('prop-role').onchange = (e) => {
+          pushHistory();
+          d.type = e.target.value;
+          if (state.activeSheet === 'heatmap') renderHeatmapFilterControls();
+          render();
+        };
+        document.getElementById('prop-net').oninput = (e) => {
+          d.wifiNetwork = e.target.value;
+          if (state.activeSheet === 'heatmap') renderHeatmapFilterControls();
+          render();
+        };
         document.getElementById('prop-x').onchange = (e) => { pushHistory(); d.x = parseFloat(e.target.value) || 0; render(); };
         document.getElementById('prop-y').onchange = (e) => { pushHistory(); d.y = parseFloat(e.target.value) || 0; render(); };
-        document.getElementById('prop-wifi').onchange = (e) => { pushHistory(); d.wifiRadius = parseFloat(e.target.value) || 0; render(); };
         document.getElementById('prop-delete').onclick = deleteSelected;
       } else if (type === 'wall') {
         const w = state.plan.walls.find((x) => x.id === id);
         if (!w) return;
         const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
+        const curMat = w.material || (w.exterior ? 'concrete' : 'brick');
+        const matOptions = Object.entries(WALL_MATERIALS)
+          .map(([k, m]) => `<option value="${k}" ${k === curMat ? 'selected' : ''}>${m.label} (-${m.loss5G}dB)</option>`)
+          .join('');
+
         panel.innerHTML = `
           <div class="space-y-2.5 bg-slate-800/60 border border-slate-700/70 rounded-xl p-3">
             <div class="font-semibold text-sky-400">Muro Arquitectónico</div>
             <div class="text-xs font-mono bg-slate-900 px-2.5 py-1.5 rounded-lg border border-slate-700 text-slate-200">
               Longitud: <strong>${len.toFixed(2)} m</strong>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Material (Atenuación Wi-Fi)</label>
+              <select id="prop-wmat" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white">
+                ${matOptions}
+              </select>
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div>
@@ -1287,6 +1690,12 @@
             <button id="prop-delete" class="w-full py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 font-medium mt-2">Eliminar Muro</button>
           </div>`;
 
+        document.getElementById('prop-wmat').onchange = (e) => {
+          pushHistory();
+          w.material = e.target.value;
+          w.exterior = w.material === 'concrete';
+          render();
+        };
         ['wx1', 'wy1', 'wx2', 'wy2'].forEach((k) => {
           document.getElementById(`prop-${k}`).onchange = (e) => {
             pushHistory();
@@ -1301,13 +1710,15 @@
           render();
         };
         document.getElementById('prop-delete').onclick = deleteSelected;
-      } else if (type === 'opening' || type === 'furniture') {
-        const list = type === 'opening' ? state.plan.openings : state.plan.furniture;
-        const item = list.find((x) => x.id === id);
+      } else if (type === 'opening') {
+        const item = state.plan.openings.find((x) => x.id === id);
         if (!item) return;
         panel.innerHTML = `
           <div class="space-y-2.5 bg-slate-800/60 border border-slate-700/70 rounded-xl p-3">
-            <div class="font-semibold text-amber-400">${type === 'opening' ? 'Puerta / Ventana' : 'Mobiliario'}</div>
+            <div class="font-semibold text-amber-400">Puerta / Ventana</div>
+            <div class="flex justify-center bg-slate-950 rounded-lg p-2 border border-slate-800">
+              ${renderOpeningThumbnail(item.type)}
+            </div>
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="block text-[11px] text-slate-400 mb-1">Pos X (m)</label>
@@ -1320,8 +1731,8 @@
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="block text-[11px] text-slate-400 mb-1">Ancho (m)</label>
-                <input id="prop-iw" type="number" step="0.05" value="${(item.width || item.w).toFixed(2)}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 font-mono text-white" />
+                <label class="block text-[11px] text-slate-400 mb-1">Ancho Libre (m)</label>
+                <input id="prop-iw" type="number" step="0.05" min="0.30" max="10" value="${item.width.toFixed(2)}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 font-mono text-white" />
               </div>
               <div>
                 <label class="block text-[11px] text-slate-400 mb-1">Ángulo (°)</label>
@@ -1334,14 +1745,50 @@
 
         document.getElementById('prop-ix').onchange = (e) => { pushHistory(); item.x = parseFloat(e.target.value) || 0; render(); };
         document.getElementById('prop-iy').onchange = (e) => { pushHistory(); item.y = parseFloat(e.target.value) || 0; render(); };
-        document.getElementById('prop-iw').onchange = (e) => {
-          pushHistory();
-          const val = parseFloat(e.target.value) || 0.5;
-          if (item.width !== undefined) item.width = val;
-          else item.w = val;
-          render();
-        };
+        document.getElementById('prop-iw').onchange = (e) => { pushHistory(); item.width = parseFloat(e.target.value) || 0.9; render(); };
         document.getElementById('prop-ia').onchange = (e) => { pushHistory(); item.angle = parseFloat(e.target.value) || 0; render(); };
+        document.getElementById('prop-rot').onclick = rotateSelected;
+        document.getElementById('prop-delete').onclick = deleteSelected;
+      } else if (type === 'furniture') {
+        const item = state.plan.furniture.find((x) => x.id === id);
+        if (!item) return;
+        panel.innerHTML = `
+          <div class="space-y-2.5 bg-slate-800/60 border border-slate-700/70 rounded-xl p-3">
+            <div class="font-semibold text-amber-400">Mobiliario / Vehículo</div>
+            <div class="flex justify-center bg-slate-950 rounded-lg p-2 border border-slate-800">
+              ${renderFurnitureThumbnail(item.type)}
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Etiqueta</label>
+              <input id="prop-flbl" type="text" value="${item.label || ''}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Ancho W (m)</label>
+                <input id="prop-fw" type="number" step="0.05" min="0.20" value="${item.w.toFixed(2)}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 font-mono text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Largo H (m)</label>
+                <input id="prop-fh" type="number" step="0.05" min="0.20" value="${item.h.toFixed(2)}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 font-mono text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Pos X (m)</label>
+                <input id="prop-fx" type="number" step="0.05" value="${item.x.toFixed(2)}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 font-mono text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Pos Y (m)</label>
+                <input id="prop-fy" type="number" step="0.05" value="${item.y.toFixed(2)}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 font-mono text-white" />
+              </div>
+            </div>
+            <button id="prop-rot" class="w-full py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 font-medium">Rotar 90° (Tecla R)</button>
+            <button id="prop-delete" class="w-full py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 font-medium">Eliminar Mueble</button>
+          </div>`;
+
+        document.getElementById('prop-flbl').oninput = (e) => { item.label = e.target.value; render(); };
+        document.getElementById('prop-fw').onchange = (e) => { pushHistory(); item.w = parseFloat(e.target.value) || 0.5; render(); };
+        document.getElementById('prop-fh').onchange = (e) => { pushHistory(); item.h = parseFloat(e.target.value) || 0.5; render(); };
+        document.getElementById('prop-fx').onchange = (e) => { pushHistory(); item.x = parseFloat(e.target.value) || 0; render(); };
+        document.getElementById('prop-fy').onchange = (e) => { pushHistory(); item.y = parseFloat(e.target.value) || 0; render(); };
         document.getElementById('prop-rot').onclick = rotateSelected;
         document.getElementById('prop-delete').onclick = deleteSelected;
       } else if (type === 'label') {
@@ -1374,7 +1821,11 @@
       if (type === 'wall') state.plan.walls = state.plan.walls.filter((x) => x.id !== id);
       if (type === 'opening') state.plan.openings = state.plan.openings.filter((x) => x.id !== id);
       if (type === 'furniture') state.plan.furniture = state.plan.furniture.filter((x) => x.id !== id);
-      if (type === 'device') state.plan.devices = state.plan.devices.filter((x) => x.id !== id);
+      if (type === 'device') {
+        state.plan.devices = state.plan.devices.filter((x) => x.id !== id);
+        state.hiddenHeatmapDeviceIds.delete(id);
+        if (state.activeSheet === 'heatmap') renderHeatmapFilterControls();
+      }
       if (type === 'label') state.plan.labels = state.plan.labels.filter((x) => x.id !== id);
       state.selected = null;
       updatePropertiesPanel();
@@ -1395,7 +1846,6 @@
       render();
     }
 
-    // Cambiar herramienta activa
     function setTool(toolName) {
       state.tool = toolName;
       state.draftWallStart = null;
@@ -1404,22 +1854,21 @@
       document.querySelectorAll('.tool-btn').forEach((btn) => {
         const active = btn.dataset.tool === toolName;
         btn.className = active
-          ? 'tool-btn active flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium bg-sky-600 text-white border border-sky-500 transition'
-          : 'tool-btn flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/70 transition';
+          ? 'tool-btn active flex items-center justify-center px-2.5 py-1.5 rounded-lg text-xs font-medium bg-sky-600 text-white border border-sky-500 transition'
+          : 'tool-btn flex items-center justify-center px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/70 transition';
       });
 
       const hints = {
-        select: 'Selecciona o arrastra muros, puertas, muebles o nodos Wi-Fi. Rueda del ratón para Zoom.',
+        select: 'Selecciona o arrastra muros, puertas, muebles o nodos Wi-Fi.',
         pan: 'Arrastra el lienzo para desplazarte por el plano.',
-        wall: 'Haz clic en el punto inicial del muro y luego clic en el punto final. (Esc para cancelar)',
-        cable: 'Haz clic punto por punto para trazar el cable Ethernet Cat5e. Doble clic para finalizar ruta.',
+        wall: 'Haz clic en el inicio del muro y luego clic en el punto final. (Esc para cancelar)',
+        cable: 'Haz clic punto por punto para trazar el cable Ethernet Cat5e. Doble clic para finalizar.',
       };
       document.getElementById('tool-hint').innerHTML = `<span class="w-2 h-2 rounded-full bg-sky-400"></span><span>${hints[toolName]}</span>`;
       canvas.className = toolName === 'pan' ? 'block w-full h-full cad-cursor-grab' : toolName === 'select' ? 'block w-full h-full' : 'block w-full h-full cad-cursor-crosshair';
       render();
     }
 
-    // Eventos del ratón y táctiles en el Canvas
     function getPointerPos(e) {
       const rect = canvas.getBoundingClientRect();
       const clientX = e.touches ? e.touches[0].clientX : e.clientX;
@@ -1432,7 +1881,7 @@
       const world = screenToWorld(sx, sy);
       const snapped = { x: snapValue(world.x), y: snapValue(world.y) };
 
-      if (e.button === 1 || state.tool === 'pan') {
+      if (e.button === 1 || state.tool === 'pan' || state.activeSheet === 'heatmap') {
         state.isPanning = true;
         state.panStart = { x: sx - state.panX, y: sy + state.panY };
         return;
@@ -1443,6 +1892,8 @@
           state.draftWallStart = snapped;
         } else {
           if (Math.hypot(snapped.x - state.draftWallStart.x, snapped.y - state.draftWallStart.y) >= 0.1) {
+            const matKey = document.getElementById('sel-wall-material').value || 'brick';
+            const mat = WALL_MATERIALS[matKey] || WALL_MATERIALS.brick;
             pushHistory();
             state.plan.walls.push({
               id: uid('w'),
@@ -1450,10 +1901,11 @@
               y1: state.draftWallStart.y,
               x2: snapped.x,
               y2: snapped.y,
-              thickness: 0.15,
-              exterior: false,
+              thickness: mat.defaultThickness,
+              exterior: matKey === 'concrete',
+              material: matKey,
             });
-            showToast('Muro añadido');
+            showToast(`Muro (${mat.label}) añadido`);
           }
           state.draftWallStart = null;
         }
@@ -1550,7 +2002,6 @@
       }
     });
 
-    // Zoom con rueda del ratón
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
       const { sx, sy } = getPointerPos(e);
@@ -1564,9 +2015,8 @@
       render();
     }, { passive: false });
 
-    // Atajos de teclado
     window.addEventListener('keydown', (e) => {
-      if (e.target.tagName === 'INPUT') return;
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
       if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
@@ -1578,103 +2028,125 @@
       }
     });
 
-    // Botones de barra izquierda: añadir elementos
     document.querySelectorAll('.tool-btn').forEach((btn) => {
       btn.addEventListener('click', () => setTool(btn.dataset.tool));
     });
 
-    document.querySelectorAll('[data-add-opening]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        pushHistory();
-        const type = btn.dataset.addOpening;
-        const widths = { door: 0.9, window: 1.8, garage_door: 4.5 };
-        const id = uid('op');
-        state.plan.openings.push({ id, type, x: 10.0, y: 4.0, width: widths[type] || 1.0, angle: 0 });
-        state.selected = { type: 'opening', id };
-        setTool('select');
-        updatePropertiesPanel();
-        render();
-        showToast('Elemento añadido al centro del plano');
+    document.getElementById('sel-opening-kind').addEventListener('change', updateOpeningPreview);
+    document.getElementById('inp-opening-width').addEventListener('input', updateOpeningPreview);
+    document.getElementById('sel-furniture-catalog').addEventListener('change', updateFurniturePreview);
+
+    document.getElementById('btn-insert-opening').addEventListener('click', () => {
+      pushHistory();
+      const type = document.getElementById('sel-opening-kind').value;
+      const rawW = String(document.getElementById('inp-opening-width').value || '0.90').replace(',', '.');
+      const width = Math.max(0.3, parseFloat(rawW) || 0.9);
+      const id = uid('op');
+      state.plan.openings.push({
+        id,
+        type,
+        x: snapValue(state.plan.width / 2),
+        y: snapValue(state.plan.depth / 2),
+        width,
+        angle: 0,
       });
+      state.selected = { type: 'opening', id };
+      setTool('select');
+      updatePropertiesPanel();
+      render();
+      showToast(`Vano de ${width.toFixed(2)}m añadido al centro`);
     });
 
-    document.querySelectorAll('[data-add-device]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        pushHistory();
-        const type = btn.dataset.addDevice;
-        const meta = {
-          modem: { name: 'Módem Infinitum', wifiRadius: 5.5 },
-          deco: { name: 'Nodo Deco', wifiRadius: 7.5 },
-          echo_hub: { name: 'Echo Hub', wifiRadius: 3.0 },
-          echo_dot: { name: 'Echo Dot', wifiRadius: 3.0 },
-          smart_switch: { name: 'Apagador Wi-Fi', wifiRadius: 2.0 },
-        }[type];
-        const id = uid('dev');
-        state.plan.devices.push({ id, type, name: meta.name, x: 10.0, y: 4.0, wifiRadius: meta.wifiRadius });
-        state.selected = { type: 'device', id };
-        setTool('select');
-        updatePropertiesPanel();
-        render();
-        showToast(`${meta.name} añadido`);
+    document.getElementById('btn-insert-furniture').addEventListener('click', () => {
+      if (!state.plan) return;
+      pushHistory();
+      const type = document.getElementById('sel-furniture-catalog').value;
+      const preset = FURNITURE_PRESETS[type] || { label: 'Mueble', short: 'Mueble', w: 1.0, h: 1.0 };
+      const id = uid('furn');
+      state.plan.furniture.push({
+        id,
+        type,
+        label: preset.short || preset.label,
+        x: snapValue(state.plan.width / 2),
+        y: snapValue(state.plan.depth / 2),
+        w: preset.w,
+        h: preset.h,
+        angle: 0,
       });
+      state.selected = { type: 'furniture', id };
+      setTool('select');
+      updatePropertiesPanel();
+      render();
+      showToast(`${preset.label} añadido al centro del plano`);
     });
 
-    document.querySelectorAll('[data-add-furniture]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        pushHistory();
-        const type = btn.dataset.addFurniture;
-        const dims = {
-          bed_king: { w: 2.0, h: 2.1 },
-          bed_single: { w: 1.1, h: 2.0 },
-          sofa: { w: 2.2, h: 0.9 },
-          kitchen_set: { w: 2.4, h: 0.7 },
-          bath_set: { w: 1.4, h: 2.0 },
-          car: { w: 1.85, h: 4.2 },
-        }[type];
-        const id = uid('furn');
-        state.plan.furniture.push({ id, type, x: 10.0, y: 4.0, w: dims.w, h: dims.h, angle: 0 });
-        state.selected = { type: 'furniture', id };
-        setTool('select');
-        updatePropertiesPanel();
-        render();
-        showToast('Mobiliario añadido');
+    function addDeviceToPlan(devSpec) {
+      pushHistory();
+      const id = uid('dev');
+      const role = getDeviceRole(devSpec);
+      state.plan.devices.push({
+        id,
+        catalogId: devSpec.catalogId || null,
+        type: role,
+        name: devSpec.name || 'Dispositivo',
+        wifiNetwork: devSpec.wifiNetwork || (role === 'modem' ? 'Red Infinitum' : 'Red Mesh Deco'),
+        x: snapValue(state.plan.width / 2),
+        y: snapValue(state.plan.depth / 2),
+        wifiRadius: devSpec.wifiRadius ?? 4.0,
+        sourceUrl: devSpec.sourceUrl || null,
+        specsSnapshot: devSpec.specsSnapshot || null,
       });
-    });
+      state.selected = { type: 'device', id };
+      if (state.activeSheet === 'heatmap') renderHeatmapFilterControls();
+      setTool('select');
+      updatePropertiesPanel();
+      render();
+    }
 
     document.getElementById('btn-add-label').addEventListener('click', () => {
       pushHistory();
       const id = uid('lbl');
-      state.plan.labels.push({ id, text: 'NUEVA ÁREA', sub: '0.00 × 0.00 m', x: 10.0, y: 4.0 });
+      state.plan.labels.push({ id, text: 'NUEVA ÁREA', sub: '0.00 × 0.00 m', x: state.plan.width / 2, y: state.plan.depth / 2 });
       state.selected = { type: 'label', id };
       setTool('select');
       updatePropertiesPanel();
       render();
     });
 
-    // Cableado automático entre Módem -> Deco Principal -> Deco Satélite
     document.getElementById('btn-edit-cable').addEventListener('click', () => setTool('cable'));
     document.getElementById('btn-auto-cable').addEventListener('click', () => {
-      const modem = state.plan.devices.find((d) => d.type === 'modem');
-      const decos = state.plan.devices.filter((d) => d.type === 'deco');
-      if (!modem || decos.length === 0) {
-        showToast('Necesitas al menos un Módem y un Deco');
+      const devices = state.plan.devices || [];
+      const modems = devices.filter((d) => getDeviceRole(d) === 'modem');
+      const decos = devices.filter((d) => getDeviceRole(d) === 'deco');
+
+      let origin = modems[0];
+      let targets = [...decos];
+
+      if (!origin && decos.length >= 2) {
+        origin = decos[0];
+        targets = decos.slice(1);
+      }
+
+      if (!origin || targets.length === 0) {
+        showToast('Coloca al menos un Módem y un Deco (o 2 nodos Deco) para calcular la ruta');
         return;
       }
+
       pushHistory();
-      const path = [{ x: modem.x, y: modem.y }];
-      decos.forEach((dc) => {
+      const path = [{ x: origin.x, y: origin.y }];
+      targets.forEach((dc) => {
         const prev = path[path.length - 1];
-        // Trazado ortogonal limpio por muros/pasillo
-        path.push({ x: dc.x, y: prev.y });
+        if (Math.abs(dc.x - prev.x) > 0.01) {
+          path.push({ x: dc.x, y: prev.y });
+        }
         path.push({ x: dc.x, y: dc.y });
       });
       state.plan.cablePath = path;
       updateCableStats();
       render();
-      showToast('Ruta ortogonal calculada');
+      showToast(`Ruta calculada desde ${origin.name}`);
     });
 
-    // Capas
     document.querySelectorAll('.layer-toggle').forEach((chk) => {
       chk.addEventListener('change', (e) => {
         state.layers[e.target.dataset.layer] = e.target.checked;
@@ -1682,7 +2154,6 @@
       });
     });
 
-    // Snap & Zoom botones
     document.getElementById('chk-snap').addEventListener('change', (e) => { state.snapEnabled = e.target.checked; });
     document.getElementById('sel-snap').addEventListener('change', (e) => { state.snapStep = parseFloat(e.target.value); });
     document.getElementById('btn-undo').addEventListener('click', undo);
@@ -1691,18 +2162,18 @@
     document.getElementById('btn-zoom-in').addEventListener('click', () => { state.zoom = Math.min(180, state.zoom * 1.2); document.getElementById('lbl-zoom').textContent = `${Math.round((state.zoom / 48) * 100)}%`; render(); });
     document.getElementById('btn-zoom-out').addEventListener('click', () => { state.zoom = Math.max(18, state.zoom / 1.2); document.getElementById('lbl-zoom').textContent = `${Math.round((state.zoom / 48) * 100)}%`; render(); });
 
-    // Restaurar plano original 20x8m
     document.getElementById('btn-restore').addEventListener('click', () => {
       pushHistory();
       state.plan = createInitialPlan();
       state.selected = null;
+      state.hiddenHeatmapDeviceIds.clear();
+      if (state.activeSheet === 'heatmap') renderHeatmapFilterControls();
       updatePropertiesPanel();
       updateCableStats();
       fitToScreen();
-      showToast('Plano original 20.00 × 8.00 m restaurado');
+      showToast('Plano base 20.00 × 8.00 m restaurado');
     });
 
-    // Menú desplegable de Exportación
     const exportBtn = document.getElementById('btn-export-menu');
     const exportMenu = document.getElementById('export-dropdown');
     exportBtn.addEventListener('click', (e) => {
@@ -1711,7 +2182,6 @@
     });
     window.addEventListener('click', () => exportMenu.classList.add('hidden'));
 
-    // Descarga auxiliar
     function downloadBlob(content, filename, mime) {
       const blob = content instanceof Blob ? content : new Blob([content], { type: mime });
       const url = URL.createObjectURL(blob);
@@ -1722,36 +2192,30 @@
       URL.revokeObjectURL(url);
     }
 
-    // Exportar DXF (Escala 1:1 en metros para AutoCAD / SketchUp / LibreCAD)
     document.getElementById('exp-dxf').addEventListener('click', () => {
       let dxf = '0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n6\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n';
-      // Muros
       state.plan.walls.forEach((w) => {
         dxf += `0\nLINE\n8\nMUROS\n10\n${w.x1.toFixed(4)}\n20\n${w.y1.toFixed(4)}\n30\n0.0\n11\n${w.x2.toFixed(4)}\n21\n${w.y2.toFixed(4)}\n31\n0.0\n`;
       });
-      // Cable Ethernet
       for (let i = 0; i < state.plan.cablePath.length - 1; i++) {
         const a = state.plan.cablePath[i];
         const b = state.plan.cablePath[i + 1];
         dxf += `0\nLINE\n8\nCABLE_ETHERNET\n10\n${a.x.toFixed(4)}\n20\n${a.y.toFixed(4)}\n30\n0.0\n11\n${b.x.toFixed(4)}\n21\n${b.y.toFixed(4)}\n31\n0.0\n`;
       }
-      // Dispositivos Wi-Fi
       state.plan.devices.forEach((d) => {
         dxf += `0\nCIRCLE\n8\nRED_WIFI\n10\n${d.x.toFixed(4)}\n20\n${d.y.toFixed(4)}\n30\n0.0\n40\n0.25\n`;
         dxf += `0\nTEXT\n8\nRED_WIFI\n10\n${(d.x + 0.3).toFixed(4)}\n20\n${d.y.toFixed(4)}\n30\n0.0\n40\n0.22\n1\n${d.name}\n`;
       });
-      // Etiquetas
       state.plan.labels.forEach((l) => {
         dxf += `0\nTEXT\n8\nTEXTOS\n10\n${l.x.toFixed(4)}\n20\n${l.y.toFixed(4)}\n30\n0.0\n40\n0.25\n1\n${l.text}\n`;
       });
       dxf += '0\nENDSEC\n0\nEOF\n';
-      downloadBlob(dxf, 'plano_casa_20x8m.dxf', 'application/dxf');
-      showToast('Archivo DXF exportado (escala 1:1 en metros)');
+      downloadBlob(dxf, 'plano_archinet.dxf', 'application/dxf');
+      showToast('Archivo DXF exportado');
     });
 
-    // Exportar SVG Vectorial
     document.getElementById('exp-svg').addEventListener('click', () => {
-      const scale = 50; // 50px por metro
+      const scale = 50;
       const pad = 40;
       const W = state.plan.width * scale + pad * 2;
       const H = state.plan.depth * scale + pad * 2;
@@ -1780,22 +2244,20 @@
       });
 
       svg += `</svg>`;
-      downloadBlob(svg, 'plano_casa_20x8m.svg', 'image/svg+xml');
+      downloadBlob(svg, 'plano_archinet.svg', 'image/svg+xml');
       showToast('Plano SVG vectorial descargado');
     });
 
-    // Exportar PNG
     document.getElementById('exp-png').addEventListener('click', () => {
       canvas.toBlob((blob) => {
-        if (blob) downloadBlob(blob, 'plano_casa_20x8m.png', 'image/png');
+        if (blob) downloadBlob(blob, 'plano_archinet.png', 'image/png');
         showToast('Imagen PNG descargada');
       });
     });
 
-    // Guardar y Cargar JSON
     document.getElementById('exp-json').addEventListener('click', () => {
-      downloadBlob(JSON.stringify(state.plan, null, 2), 'proyecto_plano_20x8m.json', 'application/json');
-      showToast('Proyecto JSON guardado');
+      downloadBlob(JSON.stringify(state.plan, null, 2), 'proyecto_archinet.json', 'application/json');
+      showToast('Proyecto JSON descargado');
     });
 
     document.getElementById('imp-json').addEventListener('change', (e) => {
@@ -1809,10 +2271,12 @@
             pushHistory();
             state.plan = parsed;
             state.selected = null;
+            state.hiddenHeatmapDeviceIds.clear();
+            if (state.activeSheet === 'heatmap') renderHeatmapFilterControls();
             updatePropertiesPanel();
             updateCableStats();
             fitToScreen();
-            showToast('Proyecto cargado correctamente');
+            showToast('Proyecto JSON importado');
           }
         } catch {
           showToast('Archivo JSON inválido');
@@ -1821,7 +2285,6 @@
       reader.readAsText(file);
     });
 
-    // Notificación Toast
     let toastTimer;
     function showToast(msg) {
       const el = document.getElementById('toast');
@@ -1831,14 +2294,40 @@
       toastTimer = setTimeout(() => el.classList.add('opacity-0'), 2500);
     }
 
-    // Inicialización al cargar
     window.addEventListener('resize', resizeCanvas);
-    window.onload = () => {
+    window.onload = async () => {
       state.plan = createInitialPlan();
+      updateFurniturePreview();
+      updateOpeningPreview();
       resizeCanvas();
       fitToScreen();
       updateCableStats();
       updateUndoRedoButtons();
+
+      const catalogSearch = new HardwareCatalogSearch({
+        onPlaceDevice: addDeviceToPlan,
+        onToast: showToast,
+      });
+      catalogSearch.init();
+
+      const versionManager = new ProjectVersionManager({
+        getPlan: () => state.plan,
+        setPlan: (loadedPlan) => {
+          state.plan = loadedPlan;
+          state.selected = null;
+          state.hiddenHeatmapDeviceIds.clear();
+          state.history = [];
+          state.future = [];
+          if (state.activeSheet === 'heatmap') renderHeatmapFilterControls();
+          updateUndoRedoButtons();
+          updatePropertiesPanel();
+          updateCableStats();
+          fitToScreen();
+        },
+        getDefaultPlan: () => createInitialPlan(),
+        onToast: showToast,
+      });
+      await versionManager.init();
     };
   </script>
 </body>
