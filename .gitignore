@@ -1,0 +1,23 @@
+# Dependencias y compilaciones
+node_modules/
+dist/
+build/
+.vite/
+
+# Variables de entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Archivos de usuario, fotos y snapshots locales
+storage/uploads/*
+!storage/uploads/.gitkeep
+storage/versions/*
+!storage/versions/.gitkeep
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
