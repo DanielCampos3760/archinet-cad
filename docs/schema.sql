@@ -48,3 +48,14 @@ CREATE TABLE IF NOT EXISTS project_devices (
   rotation_deg NUMERIC(5,2) NOT NULL DEFAULT 0,
   notes TEXT
 );
+
+-- 5. Caché de dispositivos generados/consultados vía búsqueda con IA
+CREATE TABLE IF NOT EXISTS hardware_catalog (
+  id SERIAL PRIMARY KEY,
+  brand VARCHAR(120) NOT NULL,
+  model VARCHAR(160) NOT NULL,
+  category VARCHAR(60) NOT NULL DEFAULT 'smart_switch',
+  source_url TEXT,
+  specs_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
