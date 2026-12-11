@@ -463,7 +463,7 @@
           </div>
           <div class="flex justify-between text-xs">
             <span class="text-slate-400">Subidas/Bajadas (+2.5m/nodo):</span>
-            <span id="lbl-cable-vert" class="font-mono text-slate-300">+7.50 m</span>
+            <span id="lbl-cable-vert" class="font-mono text-slate-300">+0.00 m</span>
           </div>
           <div class="border-t border-slate-800 pt-1.5 flex justify-between items-center">
             <span class="text-xs font-medium text-cyan-300">Total sugerido (+10%):</span>
@@ -959,7 +959,23 @@
       render();
     }
 
-    function createInitialPlan() {
+    // Plano virgen por defecto (sin imagen de referencia ni elementos precargados)
+    function createInitialPlan(width = 20.0, depth = 8.0) {
+      return {
+        width,
+        depth,
+        underlay: null,
+        walls: [],
+        openings: [],
+        furniture: [],
+        devices: [],
+        cablePath: [],
+        labels: [],
+      };
+    }
+
+    // Plantilla de ejemplo opcional (no se carga automáticamente al iniciar)
+    function createSamplePlan() {
       return {
         width: 20.0,
         depth: 8.0,
@@ -2681,7 +2697,7 @@
 
     document.getElementById('btn-restore').addEventListener('click', () => {
       pushHistory();
-      state.plan = createInitialPlan();
+      state.plan = createInitialPlan(state.plan?.width || 20.0, state.plan?.depth || 8.0);
       setSingleSelection(null);
       state.hiddenHeatmapDeviceIds.clear();
       if (state.activeSheet === 'heatmap') renderHeatmapFilterControls();
@@ -2689,7 +2705,7 @@
       updateCableStats();
       underlayManager.syncControls();
       fitToScreen();
-      showToast('Plano base 20.00 × 8.00 m restaurado');
+      showToast(`Plano virgen ${state.plan.width.toFixed(2)} × ${state.plan.depth.toFixed(2)} m restaurado`);
     });
 
     const exportBtn = document.getElementById('btn-export-menu');
@@ -2815,7 +2831,7 @@
 
     window.addEventListener('resize', resizeCanvas);
     window.onload = async () => {
-      state.plan = createInitialPlan();
+      state.plan = createInitialPlan(20.0, 8.0);
       updateFurniturePreview();
       updateOpeningPreview();
       resizeCanvas();
@@ -2846,7 +2862,7 @@
           underlayManager.syncControls();
           fitToScreen();
         },
-        getDefaultPlan: () => createInitialPlan(),
+        getDefaultPlan: () => createInitialPlan(20.0, 8.0),
         onToast: showToast,
       });
       try {
